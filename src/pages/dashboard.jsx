@@ -13,6 +13,8 @@ import { FaDatabase, FaBox, FaUser, FaWrench, FaExclamationTriangle, FaShoppingC
 
 ChartJS.register(ArcElement, Tooltip, Legend);
 
+
+// Dashboard Component
 function Dashboard() {
   const navigate = useNavigate();
   const [stats, setStats] = useState(null);
