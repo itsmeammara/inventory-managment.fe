@@ -1,0 +1,3 @@
+.asset-filters { display: flex; gap: 1rem; margin: 1rem 0; }
+.filter-input { padding: 0.5em 1em; border: 1px solid #ccc; border-radius: 6px;width: 300px; min-width: 200px; }
+.filter-select { padding: 0.5em 1em; border: 1px solid #ccc; border-radius: 6px; }

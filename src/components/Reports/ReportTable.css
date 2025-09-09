@@ -1,0 +1,27 @@
+.report-table-wrapper {
+  overflow-x: auto;
+}
+
+.report-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 20px;
+}
+
+.report-table th, .report-table td {
+  border: 1px solid #ddd;
+  padding: 8px;
+  text-align: left;
+}
+
+.report-table th {
+  background-color: #f2f2f2;
+}
+
+@media (max-width: 768px) {
+  .report-table th, .report-table td {
+    padding: 4px;
+    font-size: 12px;
+  }
+}
+

@@ -1,0 +1,91 @@
+.recent-activities-card {
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+  border-radius: 8px;
+  padding: 20px;
+  margin-top: 0;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.recent-activities-card h3 {
+  margin-bottom: 12px;
+  font-size: 1.25rem;
+  color: #333;
+}
+
+.activities-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.activity-item {
+  display: flex;
+  align-items: flex-start;
+  padding: 8px 0;
+  border-bottom: 1px solid #eee;
+  cursor: default;
+  transition: background-color 0.2s ease;
+}
+
+.activity-item:hover {
+  background-color: #f9f9f9;
+}
+
+.activity-icon {
+  font-size: 1.5rem;
+  margin-right: 12px;
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.activity-details {
+  flex: 1;
+  font-size: 0.9rem;
+  color: #555;
+}
+
+.activity-type {
+  font-weight: 600;
+  color: #222;
+  margin-bottom: 4px;
+}
+
+.activity-asset,
+.activity-performed-by,
+.activity-timestamp,
+.activity-remarks {
+  margin-bottom: 2px;
+}
+
+.activity-remarks {
+  font-style: italic;
+  color: #777;
+}
+
+.view-all-button {
+  margin-top: 12px;
+  background-color: #2980b9;
+  color: white;
+  border: none;
+  padding: 8px 14px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.9rem;
+  transition: background-color 0.3s ease;
+}
+
+.view-all-button:hover {
+  background-color: #1c5980;
+}
+
+/* Responsive */
+@media (max-width: 600px) {
+  .activity-item {
+    flex-direction: column;
+  }
+  .activity-icon {
+    margin-bottom: 6px;
+  }
+}
