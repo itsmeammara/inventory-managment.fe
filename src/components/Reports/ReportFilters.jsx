@@ -1,5 +1,5 @@
 import React from 'react';
-import './ReportFilters.css';
+
 
 const ReportFilters = ({ search, setSearch, statusFilter, setStatusFilter, onAdvancedToggle }) => (
   <div className="report-filters">

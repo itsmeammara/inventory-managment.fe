@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import axios from "axios";
-import "./ReturnPage.css";
+
 import { formatDate, formatDateTime } from "../utils/dateFormatter";
 import { FaArrowLeft, FaShoppingCart, FaExclamationTriangle } from 'react-icons/fa';
 

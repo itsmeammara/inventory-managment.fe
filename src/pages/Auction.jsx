@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
-import './Auction.css';
+
 
 const Auction = () => {
   const [formData, setFormData] = useState({

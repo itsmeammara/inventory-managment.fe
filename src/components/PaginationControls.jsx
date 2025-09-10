@@ -1,5 +1,5 @@
 import React from 'react';
-import './PaginationControls.css';
+
 
 const PaginationControls = ({ page, setPage, totalPages }) => (
   <div className="pagination-controls">

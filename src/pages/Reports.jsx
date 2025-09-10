@@ -6,7 +6,6 @@ import ReportFilters from '../components/Reports/ReportFilters';
 import AdvancedFiltersPanel from '../components/Reports/AdvancedFiltersPanel';
 import AssetDetailsModal from '../components/Reports/AssetDetailsModal';
 import PaginationControls from '../components/PaginationControls';
-import "./Reports.css";
 
 const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000';
 

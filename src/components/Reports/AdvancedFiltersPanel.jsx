@@ -1,5 +1,5 @@
 import React from 'react';
-import './AdvancedFiltersPanel.css';
+
 
 const AdvancedFiltersPanel = ({ filters, setFilters }) => {
   const handleChange = (key, value) => {

@@ -1,12 +1,22 @@
-import React, { useState, useEffect } from 'react';
+import  { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import axios from 'axios';
-import './Assignments.css';
 import ViewAllAssignmentsModal from '../components/Assignments/ViewAllAssignmentsModal';
 import DepartmentDropdown from '../components/Assignments/DepartmentDropdown';
 import DesignationDropdown from '../components/Assignments/DesignationDropdown';
 import VoucherPreviewModal from '../components/VoucherPreviewModal';
-import { calculateTimeCovered } from '../utils/dateFormatter';
+import { 
+  FaUserCheck, 
+   
+  FaPlus, 
+  FaEye, 
+  FaFileAlt, 
+  FaSpinner, 
+  FaExclamationTriangle,
+  FaClock,
+  FaCheckCircle,
+  FaTimes
+} from 'react-icons/fa';
 
 const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000';
 
@@ -38,21 +48,18 @@ const Assignments = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [voucherModal, setVoucherModal] = useState({ isOpen: false, path: '', filename: '' });
 
-  // Fetch assets and assignments
+  // Fetch functions
   useEffect(() => {
     fetchAssets();
     fetchAssignments();
     fetchAssignedCount();
   }, []);
 
-  // Handle navigation state to automatically open modal
+  // Handle navigation state
   useEffect(() => {
-    // Check if we have navigation state with showAllAssignments flag
-    // eslint-disable-next-line no-restricted-globals
     const navigationState = location.state;
     if (navigationState?.showAllAssignments) {
       setIsModalOpen(true);
-      // Clear the state to prevent reopening on refresh
       navigate(location.pathname, { replace: true, state: {} });
     }
   }, [location, navigate]);
@@ -63,21 +70,17 @@ const Assignments = () => {
       const res = await axios.get(`${API_URL}/api/assignments`);
       const formattedAssignments = res.data
         .filter(assignment => {
-          // Only show assets currently assigned or under repair but still assigned
           const status = String(assignment.status).trim().toLowerCase();
           const assetStatus = assignment.asset_status ? String(assignment.asset_status).trim().toLowerCase() : '';
           const isAssigned = status === 'assigned';
           const isUnderRepair = status === 'under repair';
           const hasEmployee = assignment.employee_name && assignment.employee_name.trim() !== '';
-          // Exclude returned, buyback, damaged, or asset status buyback
           const isReturned = status === 'returned' || status === 'buyback' || status === 'damaged' || status === 'used' || assetStatus === 'buyback';
           return (isAssigned || (isUnderRepair && hasEmployee)) && !isReturned;
         })
         .map(assignment => {
           const voucherPath = assignment.allocation_voucher_path || '';
-          // Handle both forward and backward slashes for Windows/Unix paths
-          const voucherFilename = voucherPath ?
-            voucherPath.split(/[/\\]/).pop() : '';
+          const voucherFilename = voucherPath ? voucherPath.split(/[/\\]/).pop() : '';
           return {
             id: assignment.id,
             oracleNumber: assignment.oracle_number,
@@ -105,7 +108,6 @@ const Assignments = () => {
     setLoading(false);
   };
 
-  // Expose fetchAssignments globally for cross-page refreshes
   window.fetchAssignments = fetchAssignments;
 
   const fetchAssignedCount = async () => {
@@ -131,12 +133,8 @@ const Assignments = () => {
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    setForm(prev => ({
-      ...prev,
-      [name]: value
-    }));
+    setForm(prev => ({ ...prev, [name]: value }));
 
-    // When asset type changes, clear oracle number and update filtered list
     if (name === 'assetType') {
       setOracleNumberSearch('');
       setForm(prev => ({ ...prev, oracleNumber: '' }));
@@ -165,15 +163,11 @@ const Assignments = () => {
 
       if (editingId) {
         await axios.put(`${API_URL}/api/assignments/${editingId}`, formData, {
-          headers: {
-            'Content-Type': 'multipart/form-data',
-          },
+          headers: { 'Content-Type': 'multipart/form-data' }
         });
       } else {
         await axios.post(`${API_URL}/api/assignments`, formData, {
-          headers: {
-            'Content-Type': 'multipart/form-data',
-          },
+          headers: { 'Content-Type': 'multipart/form-data' }
         });
       }
 
@@ -190,11 +184,11 @@ const Assignments = () => {
         allocationVoucher: null
       });
       setEditingId(null);
+      setError('');
 
-      // Refresh assignments
       await fetchAssignments();
     } catch (err) {
-      if (err.response && err.response.data && err.response.data.error) {
+      if (err.response?.data?.error) {
         setError(`Failed to add assignment: ${err.response.data.error}`);
       } else {
         setError('Failed to save assignment.');
@@ -207,9 +201,7 @@ const Assignments = () => {
   const assetTypes = [...new Set(assets.map(asset => asset.device_type || asset.type).filter(type => type))];
 
   const getNewOracleNumbers = () => {
-    // Get all assigned oracle numbers from current assignments
     const assignedOracleNumbers = new Set(assignments.map(a => a.oracleNumber));
-    // Allow assets with status 'new' or 'used' to be assigned
     return assets
       .filter(asset => {
         const isAssignable = asset.status === 'new' || asset.status === 'used' || !asset.status;
@@ -222,8 +214,7 @@ const Assignments = () => {
         device_name: asset.device_name || '',
         brand_name: asset.brand_name || '',
         model_name: asset.model_name || ''
-      }))
-      .filter(on => on.oracle_number);
+      }));
   };
 
   const handleOracleNumberSearch = (searchTerm) => {
@@ -240,50 +231,123 @@ const Assignments = () => {
     setOracleNumberSearch(oracleNumber);
     setFilteredOracleNumbers([]);
 
-    // Auto-fill asset type
     const asset = assets.find(a => a.oracle_number === oracleNumber);
     if (asset) {
       setForm(prev => ({ ...prev, assetType: asset.device_type || '' }));
     }
   };
 
-  const getRemainingTimeClass = (days) => {
-    if (days < 0) return 'overdue';
-    if (days <= 7) return 'due-soon';
-    return '';
+  const getStatusBadge = (status) => {
+    if (status === 'Under Repair') {
+      return (
+        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
+          <FaExclamationTriangle className="mr-1" />
+          Under Repair
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+        <FaCheckCircle className="mr-1" />
+        Assigned
+      </span>
+    );
+  };
+
+  const getRemainingTimeBadge = (days) => {
+    if (days < 0) {
+      return (
+        <span className="inline-flex items-center px-2 py-1 rounded-md text-xs font-medium bg-red-100 text-red-800">
+          <FaClock className="mr-1" />
+          Overdue
+        </span>
+      );
+    } else if (days <= 7) {
+      return (
+        <span className="inline-flex items-center px-2 py-1 rounded-md text-xs font-medium bg-yellow-100 text-yellow-800">
+          <FaClock className="mr-1" />
+          {days} days
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center px-2 py-1 rounded-md text-xs font-medium bg-green-100 text-green-800">
+        <FaClock className="mr-1" />
+        {days} days
+      </span>
+    );
   };
 
   return (
-    <div className="assignments-page">
-      <div className="assignments-header">
-        <h2>Assign assets</h2>
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-blue-50 p-6">
+      {/* Header */}
+      <div className="mb-8">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center space-x-3">
+            <div className="w-12 h-12 bg-gradient-to-br from-green-500 to-green-700 rounded-xl flex items-center justify-center shadow-lg">
+              <FaUserCheck className="text-white text-xl" />
+            </div>
+            <div>
+              <h1 className="text-3xl font-bold text-gray-900">Asset Assignments</h1>
+              <p className="text-gray-600">Assign assets to employees and track allocations</p>
+            </div>
+          </div>
+          <div className="bg-white rounded-xl px-4 py-2 shadow-lg border border-gray-200">
+            <div className="text-sm text-gray-600">Assigned Assets</div>
+            <div className="text-2xl font-bold text-green-600">{assignedCount}</div>
+          </div>
+        </div>
       </div>
-      {/* Assign Asset Form */}
-      <div className="assignment-form-container">
-        {error && <div className="error">{error}</div>}
-        <form onSubmit={handleSubmit}>
-          <div className="form-row">
-            <div className="form-group">
-              <label htmlFor="employeeName">Employee Name</label>
+
+      {/* Assignment Form */}
+      <div className="bg-white rounded-2xl shadow-lg border border-gray-200 p-8 mb-8">
+        <div className="flex items-center space-x-3 mb-6">
+          <div className="w-8 h-8 bg-gradient-to-br from-blue-500 to-blue-700 rounded-lg flex items-center justify-center">
+            <FaPlus className="text-white text-sm" />
+          </div>
+          <h2 className="text-2xl font-bold text-gray-900">New Assignment</h2>
+        </div>
+
+        {error && (
+          <div className="mb-6 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl flex items-center">
+            <FaExclamationTriangle className="mr-2" />
+            {error}
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-6">
+          {/* Employee Information */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="space-y-2">
+              <label htmlFor="employeeName" className="block text-sm font-medium text-gray-700">
+                Employee Name <span className="text-red-500">*</span>
+              </label>
               <input
                 type="text"
-                id="employeeName"
                 name="employeeName"
                 value={form.employeeName}
                 onChange={handleChange}
+                placeholder="Enter employee name"
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-all duration-200"
                 required
               />
             </div>
-            <div className="form-group">
-              <label htmlFor="designation">Designation</label>
+            
+            <div className="space-y-2">
+              <label htmlFor="employeeDesignation" className="block text-sm font-medium text-gray-700">
+                Designation <span className="text-red-500">*</span>
+              </label>
               <DesignationDropdown
                 value={form.designation}
                 onChange={(value) => setForm(prev => ({ ...prev, designation: value }))}
                 placeholder="Select Designation"
               />
             </div>
-            <div className="form-group">
-              <label htmlFor="department">Department</label>
+            
+            <div className="space-y-2">
+              <label htmlFor="employeeDepartment" className="block text-sm font-medium text-gray-700">
+                Department <span className="text-red-500">*</span>
+              </label>
               <DepartmentDropdown
                 value={form.department}
                 onChange={(value) => setForm(prev => ({ ...prev, department: value }))}
@@ -291,28 +355,34 @@ const Assignments = () => {
               />
             </div>
           </div>
-          <div className="form-row">
-            <div className="form-group">
-              <label htmlFor="assetType">Select Asset Type</label>
+
+          {/* Asset Information */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="space-y-2">
+              <label className="block text-sm font-medium text-gray-700">
+                Asset Type <span className="text-red-500">*</span>
+              </label>
               <select
-                id="assetType"
                 name="assetType"
                 value={form.assetType}
                 onChange={handleChange}
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-all duration-200"
                 required
               >
-                <option value="">Select Type</option>
+                <option value="">Select Asset Type</option>
                 {assetTypes.map(type => (
                   <option key={type} value={type}>{type}</option>
                 ))}
               </select>
             </div>
-            <div className="form-group">
-              <label htmlFor="oracleNumber">Oracle Asset Number</label>
-              <div className="oracle-number-search-container">
+            
+            <div className="space-y-2">
+              <label className="block text-sm font-medium text-gray-700">
+                Oracle Asset Number <span className="text-red-500">*</span>
+              </label>
+              <div className="relative">
                 <input
                   type="text"
-                  id="oracleNumber"
                   name="oracleNumber"
                   value={oracleNumberSearch}
                   onChange={(e) => handleOracleNumberSearch(e.target.value)}
@@ -320,210 +390,271 @@ const Assignments = () => {
                     const newAssets = getNewOracleNumbers();
                     setFilteredOracleNumbers(newAssets);
                   }}
-                  onBlur={(e) => {
-                    // Only close if clicking outside the dropdown
-                    if (!e.relatedTarget?.classList.contains('oracle-number-option')) {
-                      setTimeout(() => setFilteredOracleNumbers([]), 150);
-                    }
-                  }}
-                  required
                   placeholder={form.assetType ? `Search ${form.assetType} oracle numbers...` : "Select asset type first..."}
-                  className="oracle-number-search"
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-all duration-200"
                   disabled={!form.assetType}
+                  required
                 />
+                
                 {filteredOracleNumbers.length > 0 && (
-                  <div className="oracle-number-dropdown">
-                    {filteredOracleNumbers.length === 0 && form.assetType && (
-                      <div className="oracle-number-option disabled">
-                        No unassigned {form.assetType} assets new
-                      </div>
-                    )}
+                  <div className="absolute z-50 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-60 overflow-auto">
                     {filteredOracleNumbers.map(on => (
                       <div
                         key={on.oracle_number}
-                        className="oracle-number-option"
+                        className="px-4 py-3 cursor-pointer hover:bg-gray-50 border-b border-gray-100 last:border-b-0"
                         onClick={() => handleOracleNumberSelect(on.oracle_number)}
-                        tabIndex="0"
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            handleOracleNumberSelect(on.oracle_number);
-                          }
-                        }}
                       >
-                        {on.oracle_number} - {on.device_name} ({on.brand_name})
+                        <div className="font-medium text-gray-900">{on.oracle_number}</div>
+                        <div className="text-sm text-gray-600">{on.device_name} ({on.brand_name})</div>
                       </div>
                     ))}
-                  </div>
-                )}
-                {form.assetType && filteredOracleNumbers.length === 0 && oracleNumberSearch && (
-                  <div className="oracle-number-dropdown">
-                    <div className="oracle-number-option disabled">
-                      No matching oracle numbers found
-                    </div>
                   </div>
                 )}
               </div>
             </div>
           </div>
-          <div className="form-row">
-            <div className="form-group">
-              <label htmlFor="assignmentDate">Allocation Date</label>
+
+          {/* Date Information */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="space-y-2">
+              <label className="block text-sm font-medium text-gray-700">
+                Assignment Date <span className="text-red-500">*</span>
+              </label>
               <input
                 type="date"
-                id="assignmentDate"
                 name="assignmentDate"
                 value={form.assignmentDate}
                 onChange={handleChange}
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-all duration-200"
                 required
               />
             </div>
-            <div className="form-group">
-              <label htmlFor="expectedReturnDate">Return Date</label>
+            
+            <div className="space-y-2">
+              <label className="block text-sm font-medium text-gray-700">
+                Expected Return Date <span className="text-red-500">*</span>
+              </label>
               <input
                 type="date"
-                id="expectedReturnDate"
                 name="expectedReturnDate"
                 value={form.expectedReturnDate}
                 onChange={handleChange}
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-all duration-200"
                 required
               />
             </div>
           </div>
 
-          <div className="form-group">
-            <label htmlFor="allocationVoucher">Allocation Voucher (Picture/PDF)</label>
-            <input
-              type="file"
-              id="allocationVoucher"
-              name="allocationVoucher"
-              accept="image/*,application/pdf"
-              onChange={(e) => {
-                const file = e.target.files[0];
-                if (file) {
-                  setForm(prev => ({ ...prev, allocationVoucher: file }));
-                }
-              }}
-              className="file-input"
-            />
+          {/* File Upload */}
+          <div className="space-y-2">
+            <label className="block text-sm font-medium text-gray-700">Allocation Voucher (Picture/PDF)</label>
+            <div className="flex items-center justify-center w-full">
+              <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-gray-300 border-dashed rounded-lg cursor-pointer bg-gray-50 hover:bg-gray-100 transition-colors duration-200">
+                <div className="flex flex-col items-center justify-center pt-5 pb-6">
+                  <FaFileAlt className="w-8 h-8 mb-4 text-gray-500" />
+                  <p className="mb-2 text-sm text-gray-500">
+                    <span className="font-semibold">Click to upload</span> or drag and drop
+                  </p>
+                  <p className="text-xs text-gray-500">PNG, JPG, PDF (MAX. 10MB)</p>
+                </div>
+                <input
+                  type="file"
+                  accept="image/*,application/pdf"
+                  onChange={(e) => {
+                    const file = e.target.files[0];
+                    if (file) {
+                      setForm(prev => ({ ...prev, allocationVoucher: file }));
+                    }
+                  }}
+                  className="hidden"
+                />
+              </label>
+            </div>
+            
             {form.allocationVoucher && (
-              <div className="file-preview">
-                <span>{form.allocationVoucher.name}</span>
+              <div className="flex items-center justify-between p-3 bg-blue-50 rounded-lg border border-blue-200">
+                <div className="flex items-center space-x-2">
+                  <FaFileAlt className="text-blue-600" />
+                  <span className="text-sm font-medium text-blue-900">{form.allocationVoucher.name}</span>
+                </div>
                 <button
                   type="button"
-                  className="remove-file-btn"
                   onClick={() => setForm(prev => ({ ...prev, allocationVoucher: null }))}
+                  className="p-1 text-blue-600 hover:text-blue-800 transition-colors duration-200"
                 >
-                  Remove
+                  <FaTimes />
                 </button>
               </div>
             )}
           </div>
 
-          <div className="form-group">
-            <label htmlFor="notes">Comments (if any)</label>
+          {/* Notes */}
+          <div className="space-y-2">
+            <label className="block text-sm font-medium text-gray-700">Comments</label>
             <textarea
-              id="notes"
               name="notes"
               value={form.notes}
               onChange={handleChange}
               rows="3"
+              placeholder="Add any additional notes or comments..."
+              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-all duration-200 resize-none"
             />
           </div>
-          <button
-            type="submit"
-            className="assign-btn"
-            disabled={loading}
-          >
-            {loading ? 'Saving...' : editingId ? 'Update Assignment' : 'Assign Asset'}
-          </button>
+
+          {/* Submit Button */}
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              disabled={loading}
+              className="px-8 py-3 bg-gradient-to-r from-green-600 to-green-700 text-white rounded-lg hover:from-green-700 hover:to-green-800 transition-all duration-200 font-medium disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-2"
+            >
+              {loading ? (
+                <>
+                  <FaSpinner className="animate-spin" />
+                  <span>Saving...</span>
+                </>
+              ) : (
+                <>
+                  <FaUserCheck />
+                  <span>{editingId ? 'Update Assignment' : 'Assign Asset'}</span>
+                </>
+              )}
+            </button>
+          </div>
         </form>
       </div>
+
       {/* Current Assignments Table */}
-      <div className="assignments-table-container">
-        <h3>Current Assignments</h3>
-        {loading && <div className="spinner">Loading...</div>}
-        {error && <div className="error">{error}</div>}
-        <table className="assignments-table">
-          <thead>
-            <tr>
-              <th>Oracle asset Number</th>
-              <th>Type</th>
-              <th>Device Name</th>
-              <th>Employee Name</th>
-              <th>Designation</th>
-              <th>Department</th>
-              <th>Assignment Date</th>
-              <th>Return Date</th>
-              <th>Status</th>
-              <th>Time Covered</th>
-              <th>Allocation Voucher</th>
-            </tr>
-          </thead>
-          <tbody>
-            {assignments.length === 0 ? (
-              <tr>
-                <td colSpan="11" className="no-assignments">No assignments found.</td>
-              </tr>
-            ) : (
-              assignments.map(assignment => (
-                <tr key={assignment.oracleNumber}>
-                  <td>{assignment.oracleNumber}</td>
-                  <td>{assignment.type}</td>
-                  <td>{assignment.deviceName}</td>
-                  <td>{assignment.employeeName}</td>
-                  <td>{assignment.designation}</td>
-                  <td>{assignment.department}</td>
-                  <td>{assignment.assignmentDate}</td>
-                  <td>{assignment.expectedReturnDate}</td>
-                  <td>{assignment.status}</td>
-                  <td>{calculateTimeCovered(assignment.assignmentDate, assignment.expectedReturnDate)}</td>
-                  <td>
-                    {assignment.allocationVoucher ? (
-                      <button
-                        className="voucher-link-button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setVoucherModal({
-                            isOpen: true,
-                            path: assignment.allocationVoucherPath,
-                            filename: assignment.allocationVoucher
-                          });
-                        }}
-                      >
-                        {assignment.allocationVoucher}
-                      </button>
-                    ) : (
-                      'No Voucher'
-                    )}
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-      {/* View All Button */}
-      <div style={{ marginTop: '20px', textAlign: 'center' }}>
-        <button
-          className="assign-btn"
-          onClick={() => setIsModalOpen(true)}
-          style={{ maxWidth: '200px' }}
-        >
-          View All
-        </button>
-        <div style={{ marginTop: '10px', fontWeight: 'bold' }}>
-          Assigned Assets Count: {assignedCount}
+      <div className="bg-white rounded-2xl shadow-lg border border-gray-200 overflow-hidden">
+        <div className="bg-gradient-to-r from-gray-50 to-gray-100 px-6 py-4 border-b border-gray-200">
+          <div className="flex items-center justify-between">
+            <h3 className="text-lg font-semibold text-gray-900">Current Assignments</h3>
+            <button
+              onClick={() => setIsModalOpen(true)}
+              className="px-4 py-2 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-lg hover:from-blue-700 hover:to-blue-800 transition-all duration-200 font-medium text-sm flex items-center space-x-2"
+            >
+              <FaEye />
+              <span>View All</span>
+            </button>
+          </div>
         </div>
+
+        {loading && (
+          <div className="flex items-center justify-center py-12">
+            <div className="flex flex-col items-center space-y-4">
+              <FaSpinner className="animate-spin text-4xl text-blue-600" />
+              <p className="text-gray-600 font-medium">Loading assignments...</p>
+            </div>
+          </div>
+        )}
+
+        {!loading && (
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-gray-200">
+              <thead className="bg-gray-50">
+                <tr>
+                  <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Oracle Number</th>
+                  <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Type</th>
+                  <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Device</th>
+                  <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Employee</th>
+                  <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Department</th>
+                  <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Assignment Date</th>
+                  <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Return Date</th>
+                  <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                  <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Time Remaining</th>
+                  <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Voucher</th>
+                </tr>
+              </thead>
+              <tbody className="bg-white divide-y divide-gray-200">
+                {assignments.length === 0 ? (
+                  <tr>
+                    <td colSpan="10" className="px-6 py-12 text-center">
+                      <div className="flex flex-col items-center">
+                        <FaUserCheck className="w-12 h-12 text-gray-400 mb-4" />
+                        <p className="text-gray-500 font-medium">No assignments found</p>
+                        <p className="text-gray-400 text-sm">Start by creating your first asset assignment</p>
+                      </div>
+                    </td>
+                  </tr>
+                ) : (
+                  assignments.slice(0, 10).map((assignment, index) => (
+                    <tr key={assignment.oracleNumber} className={`hover:bg-gray-50 transition-colors duration-150 ${index % 2 === 0 ? 'bg-white' : 'bg-gray-25'}`}>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                        {assignment.oracleNumber}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                          {assignment.type}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
+                        {assignment.deviceName}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="text-sm font-medium text-gray-900">{assignment.employeeName}</div>
+                        <div className="text-sm text-gray-500">{assignment.designation}</div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
+                        {assignment.department}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
+                        {assignment.assignmentDate}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
+                        {assignment.expectedReturnDate}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        {getStatusBadge(assignment.status)}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        {getRemainingTimeBadge(assignment.remainingTime)}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        {assignment.allocationVoucher ? (
+                          <button
+                            onClick={() => setVoucherModal({
+                              isOpen: true,
+                              path: assignment.allocationVoucherPath,
+                              filename: assignment.allocationVoucher
+                            })}
+                            className="text-blue-600 hover:text-blue-800 text-sm font-medium flex items-center space-x-1"
+                          >
+                            <FaFileAlt />
+                            <span>View</span>
+                          </button>
+                        ) : (
+                          <span className="text-gray-400 text-sm">No Voucher</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {assignments.length > 10 && (
+          <div className="bg-gray-50 px-6 py-3 border-t border-gray-200 text-center">
+            <p className="text-sm text-gray-600">
+              Showing 10 of {assignments.length} assignments. 
+              <button 
+                onClick={() => setIsModalOpen(true)}
+                className="text-blue-600 hover:text-blue-800 font-medium ml-1"
+              >
+                View all assignments
+              </button>
+            </p>
+          </div>
+        )}
       </div>
 
-      {/* View All Assignments Modal */}
+      {/* Modals */}
       <ViewAllAssignmentsModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
       />
 
-      {/* Voucher Preview Modal */}
       {voucherModal.isOpen && (
         <VoucherPreviewModal
           voucherPath={voucherModal.path}

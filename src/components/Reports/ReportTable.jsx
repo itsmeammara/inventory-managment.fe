@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { formatDate } from '../../utils/dateFormatter';
 import VoucherPreviewModal from '../VoucherPreviewModal';
-import './ReportTable.css';
+
 
 const ReportTable = ({ assets, advanced, onRowClick }) => {
   const [voucherModal, setVoucherModal] = useState({ isOpen: false, path: '', filename: '' });

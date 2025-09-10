@@ -1,6 +1,4 @@
 
-import React from 'react';
-import './AssetFilters.css';
 
 const AssetFilters = ({ search, setSearch }) => (
   <div className="asset-filters">

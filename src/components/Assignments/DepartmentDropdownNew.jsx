@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import './DepartmentDropdown.css';
+
 
 const DepartmentDropdown = ({ value, onChange, placeholder = "Select Department" }) => {
   const [departments, setDepartments] = useState([]);
