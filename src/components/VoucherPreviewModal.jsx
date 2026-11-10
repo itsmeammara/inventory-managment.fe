@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { API_URL } from '../config';
 import { 
   FaTimes, 
   FaSearchPlus, 
@@ -47,14 +48,27 @@ const VoucherPreviewModal = ({ voucherPath, voucherFilename, onClose }) => {
     setZoom(1);
   };
 
-  const handleDownload = () => {
-    const downloadUrl = `${process.env.REACT_APP_API_URL || 'http://localhost:5000'}/api/vouchers/${voucherPath}`;
-    const link = document.createElement('a');
-    link.href = downloadUrl;
-    link.download = voucherFilename;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+  const handleDownload = async () => {
+    try {
+      const downloadUrl = `${API_URL}/api/vouchers/${voucherPath}`;
+      const response = await fetch(downloadUrl);
+      if (!response.ok) throw new Error('File download failed');
+
+      const blob = await response.blob();
+      const blobUrl = window.URL.createObjectURL(blob);
+
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = voucherFilename || 'voucher.pdf';
+      document.body.appendChild(link);
+      link.click();
+
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(blobUrl);
+    } catch (err) {
+      console.error('Download error:', err);
+      alert('Could not download file. Please check server connection.');
+    }
   };
 
   const getFileIcon = () => {
@@ -128,7 +142,7 @@ const VoucherPreviewModal = ({ voucherPath, voucherFilename, onClose }) => {
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className={`bg-white rounded-2xl shadow-2xl ${fullscreen ? 'w-full h-full' : 'w-full max-w-4xl max-h-[90vh]'} flex flex-col`}>
+      <div className={`bg-white rounded-2xl shadow-2xl ${fullscreen ? 'w-full h-full' : 'w-full max-w-7xl max-h-[95vh]'} flex flex-col`}>
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b border-gray-200 bg-gradient-to-r from-gray-50 to-gray-100">
           <div className="flex items-center space-x-3">
@@ -231,14 +245,14 @@ const VoucherPreviewModal = ({ voucherPath, voucherFilename, onClose }) => {
               {fileType === 'pdf' && (
                 <div className="flex justify-center">
                   <iframe
-                    src={`${process.env.REACT_APP_API_URL || 'http://localhost:5000'}/api/vouchers/${voucherPath}`}
+                    src={`${API_URL}/api/vouchers/${voucherPath}`}
                     className="border border-gray-300 rounded-lg shadow-lg bg-white"
-                    style={{ 
-                      transform: `scale(${zoom})`, 
+                    style={{
+                      transform: `scale(${zoom})`,
                       transformOrigin: 'top center',
                       width: `${100 / zoom}%`,
-                      height: `${500 / zoom}px`,
-                      minHeight: '500px'
+                      height: `${800 / zoom}px`,
+                      minHeight: '800px'
                     }}
                     title="Voucher Preview"
                     onLoad={() => setLoading(false)}
@@ -250,7 +264,7 @@ const VoucherPreviewModal = ({ voucherPath, voucherFilename, onClose }) => {
               {fileType === 'image' && (
                 <div className="flex justify-center">
                   <img
-                    src={`${process.env.REACT_APP_API_URL || 'http://localhost:5000'}/api/vouchers/${voucherPath}`}
+                    src={`${API_URL}/api/vouchers/${voucherPath}`}
                     alt="Voucher Preview"
                     className="max-w-full h-auto border border-gray-300 rounded-lg shadow-lg bg-white"
                     style={{ 
