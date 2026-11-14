@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import axios from "axios";
+import { API_URL } from "../config";
 import { FaWrench, FaCheckCircle, FaDownload, FaTimes, FaSearch } from "react-icons/fa";
 
 function Repair() {
@@ -44,6 +45,8 @@ function Repair() {
   const [underRepairOracleNumbers, setUnderRepairOracleNumbers] = useState([]);
   const [loadingOracleNumbers, setLoadingOracleNumbers] = useState(false);
   const [activeForm, setActiveForm] = useState("request");
+  const [requestUnderRepairOracleNumbers, setRequestUnderRepairOracleNumbers] = useState([]);
+  const [auctionedOracleNumbers, setAuctionedOracleNumbers] = useState([]);
   const [oracleSuggestions, setOracleSuggestions] = useState([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
 
@@ -59,7 +62,7 @@ function Repair() {
   const [globalSearch, setGlobalSearch] = useState("");
 
   const fetchRepairStats = () => {
-    axios.get("http://localhost:5000/api/repairs/stats")
+    axios.get(`${API_URL}/api/repairs/stats`)
       .then(res => {
         setRepairStats(res.data);
       })
@@ -87,7 +90,7 @@ function Repair() {
         status: selectedStatus,
         ...searchFilters
       };
-      axios.get(`http://localhost:5000/api/repairs`, { params: query })
+  axios.get(`${API_URL}/api/repairs`, { params: query })
         .then(res => {
           setRepairs(res.data);
           setLoadingRepairs(false);
@@ -103,6 +106,14 @@ function Repair() {
   useEffect(() => {
     if (activeForm === "completion") {
       fetchUnderRepairOracleNumbers();
+    }
+  }, [activeForm]);
+
+  // Fetch under repair oracle numbers when request form becomes active
+  useEffect(() => {
+    if (activeForm === "request") {
+      fetchRequestUnderRepairOracleNumbers();
+      fetchAuctionedOracleNumbers();
     }
   }, [activeForm]);
 
@@ -134,7 +145,7 @@ function Repair() {
       setLoadingAsset(true);
       try {
         console.log(`Fetching asset details for Oracle number: ${oracleNumber}`);
-        const response = await axios.get(`http://localhost:5000/api/assets/oracle/${oracleNumber}`);
+  const response = await axios.get(`${API_URL}/api/assets/oracle/${oracleNumber}`);
         const assetData = response.data;
 
         console.log('Asset data received:', assetData);
@@ -148,7 +159,14 @@ function Repair() {
           designation: assetData.designation || ""
         }));
 
-        setFormErrors(prev => ({ ...prev, oracle_number: "" }));
+        // Check if oracle number is already under repair request or auctioned
+        if (requestUnderRepairOracleNumbers.includes(oracleNumber)) {
+          setFormErrors(prev => ({ ...prev, oracle_number: "This asset is already under repair request" }));
+        } else if (auctionedOracleNumbers.includes(oracleNumber)) {
+          setFormErrors(prev => ({ ...prev, oracle_number: "This asset is currently auctioned and cannot be repaired" }));
+        } else {
+          setFormErrors(prev => ({ ...prev, oracle_number: "" }));
+        }
       } catch (error) {
         console.error('Error fetching asset details:', error);
         if (error.response?.status === 404) {
@@ -230,15 +248,19 @@ function Repair() {
   // Validate form
   const validateForm = () => {
     const errors = {};
-    
+
     if (!repairForm.oracle_number.trim()) {
       errors.oracle_number = "Oracle Number is required";
+    } else if (requestUnderRepairOracleNumbers.includes(repairForm.oracle_number)) {
+      errors.oracle_number = "This asset is already under repair request";
+    } else if (auctionedOracleNumbers.includes(repairForm.oracle_number)) {
+      errors.oracle_number = "This asset is currently auctioned and cannot be repaired";
     }
-    
+
     if (!repairForm.problem_description.trim()) {
       errors.problem_description = "Problem Description is required";
     }
-    
+
     setFormErrors(errors);
     return Object.keys(errors).length === 0;
   };
@@ -254,7 +276,7 @@ function Repair() {
     setSubmitStatus("submitting");
     
     try {
-      const response = await axios.post("http://localhost:5000/api/repairs/request", {
+  const response = await axios.post(`${API_URL}/api/repairs/request`, {
         oracle_number: repairForm.oracle_number,
         repair_description: repairForm.problem_description,
         employee_name: repairForm.employee_name,
@@ -303,13 +325,35 @@ function Repair() {
   const fetchUnderRepairOracleNumbers = async () => {
     setLoadingOracleNumbers(true);
     try {
-      const response = await axios.get("http://localhost:5000/api/repairs/under-repair/oracle-numbers");
+    const response = await axios.get(`${API_URL}/api/repairs/under-repair/oracle-numbers`);
       setUnderRepairOracleNumbers(response.data.oracle_numbers || []);
     } catch (error) {
       console.error("Failed to fetch under repair oracle numbers:", error);
       setUnderRepairOracleNumbers([]);
     } finally {
       setLoadingOracleNumbers(false);
+    }
+  };
+
+  // Fetch under repair oracle numbers for request form validation
+  const fetchRequestUnderRepairOracleNumbers = async () => {
+    try {
+    const response = await axios.get(`${API_URL}/api/repairs/under-repair/oracle-numbers`);
+      setRequestUnderRepairOracleNumbers(response.data.oracle_numbers || []);
+    } catch (error) {
+      console.error("Failed to fetch under repair oracle numbers for request:", error);
+      setRequestUnderRepairOracleNumbers([]);
+    }
+  };
+
+  // Fetch auctioned oracle numbers for request form validation
+  const fetchAuctionedOracleNumbers = async () => {
+    try {
+    const response = await axios.get(`${API_URL}/api/auctions/auctioned/oracle-numbers`);
+      setAuctionedOracleNumbers(response.data.oracle_numbers || []);
+    } catch (error) {
+      console.error("Failed to fetch auctioned oracle numbers for request:", error);
+      setAuctionedOracleNumbers([]);
     }
   };
 
@@ -392,7 +436,7 @@ function Repair() {
   // Fetch asset details based on oracle number
   const fetchAssetDetails = async (oracleNumber) => {
     try {
-      const response = await axios.get(`http://localhost:5000/api/assets/oracle/${oracleNumber}`);
+    const response = await axios.get(`${API_URL}/api/assets/oracle/${oracleNumber}`);
       const assetData = response.data;
       
       setCompletionForm(prev => ({
@@ -457,7 +501,7 @@ function Repair() {
         formData.append("voucher_file", completionForm.voucher_file);
       }
       
-      const response = await axios.post("http://localhost:5000/api/repairs/complete", formData, {
+  const response = await axios.post(`${API_URL}/api/repairs/complete`, formData, {
         headers: {
           "Content-Type": "multipart/form-data"
         }
@@ -523,7 +567,7 @@ function Repair() {
       
       // If downloading all repairs, fetch them from the backend
       if (!useFilters) {
-        const response = await axios.get(`http://localhost:5000/api/repairs`, {
+        const response = await axios.get(`${API_URL}/api/repairs`, {
           params: { status: selectedStatus }
         });
         dataToDownload = response.data;
@@ -579,11 +623,11 @@ function Repair() {
         {repairStats ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
             <div 
-              className="bg-white rounded-xl shadow-lg border border-gray-200 p-6 cursor-pointer transform transition-all duration-200 hover:scale-105 hover:shadow-xl"
+              className="repair-stat-card repair-stat-progress bg-white rounded-xl shadow-lg border border-gray-200 p-6 cursor-pointer transform transition-all duration-200 hover:scale-105 hover:shadow-xl"
               onClick={() => openModal('in-progress')}
             >
               <div className="flex items-center">
-                <div className="p-3 bg-yellow-100 rounded-lg">
+                <div className="repair-stat-icon p-3 bg-yellow-100 rounded-lg">
                   <FaWrench className="h-8 w-8 text-yellow-600" />
                 </div>
                 <div className="ml-4">
@@ -595,11 +639,11 @@ function Repair() {
             </div>
 
             <div 
-              className="bg-white rounded-xl shadow-lg border border-gray-200 p-6 cursor-pointer transform transition-all duration-200 hover:scale-105 hover:shadow-xl"
+              className="repair-stat-card repair-stat-complete bg-white rounded-xl shadow-lg border border-gray-200 p-6 cursor-pointer transform transition-all duration-200 hover:scale-105 hover:shadow-xl"
               onClick={() => openModal('completed')}
             >
               <div className="flex items-center">
-                <div className="p-3 bg-green-100 rounded-lg">
+                <div className="repair-stat-icon p-3 bg-green-100 rounded-lg">
                   <FaCheckCircle className="h-8 w-8 text-green-600" />
                 </div>
                 <div className="ml-4">
@@ -1121,7 +1165,7 @@ function Repair() {
         {/* Modal for Repair Lists */}
         {modalOpen && (
           <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-            <div className="bg-white rounded-xl shadow-2xl max-w-7xl w-full max-h-[90vh] overflow-hidden">
+            <div className="bg-white rounded-xl shadow-2xl max-w-7xl w-full max-h-[90vh] overflow-auto">
               <div className="flex items-center justify-between p-6 border-b border-gray-200">
                 <h3 className="text-2xl font-bold text-gray-900">
                   {getStatusDisplayName(selectedStatus)} Repairs

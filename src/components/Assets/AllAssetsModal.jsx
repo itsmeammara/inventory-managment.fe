@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import axios from 'axios';
 import { formatDate, formatWarrantyExpiry } from '../../utils/dateFormatter';
+import { API_URL } from '../../config';
 import { FaTimes, FaSearch, FaDownload, FaChevronLeft, FaChevronRight, FaAngleDoubleLeft, FaAngleDoubleRight } from 'react-icons/fa';
-
-const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000';
+import jsPDF from 'jspdf';
+import 'jspdf-autotable';
 
 const AllAssetsModal = ({ onClose, assets: initialAssets, stockOnly = false }) => {
   const [assets, setAssets] = useState(initialAssets || []);
@@ -52,29 +53,74 @@ const AllAssetsModal = ({ onClose, assets: initialAssets, stockOnly = false }) =
     setLoading(false);
   };
 
+  const getStatusText = (asset) => {
+    let status = 'New';
+    if (asset.return_type === 'buyback' || asset.status === 'buyback') {
+      status = 'Buyback';
+    } else if (asset.status === 'under repair') {
+      status = 'Under Repair';
+    } else if (asset.status === 'damaged') {
+      status = 'Damaged';
+    } else if (asset.status === 'assigned') {
+      status = 'Assigned';
+    } else if (asset.status === 'auctioned') {
+      status = 'Auctioned';
+    } else if ((!asset.assigned_to || asset.assigned_to === '') && asset.status === 'used') {
+      status = 'Used';
+    } else if ((!asset.assigned_to || asset.assigned_to === '') && asset.status === 'new') {
+      status = 'New';
+    } else if (asset.status) {
+      status = asset.status.charAt(0).toUpperCase() + asset.status.slice(1);
+    }
+    return status;
+  };
+
   // Apply filters and get filtered assets
   const filteredAssets = useMemo(() => {
     let result = assets;
 
+    if (assetStatusFilter !== 'all') {
+      result = result.filter(asset => {
+        const status = (asset.return_type === 'buyback' ? 'buyback' : asset.status || '').toLowerCase();
+        return status === assetStatusFilter;
+      });
+    }
+
     // Text search filter
     if (searchTerm) {
       const term = searchTerm.toLowerCase();
-      result = result.filter(asset =>
-        (asset.oracle_number && asset.oracle_number.toLowerCase().includes(term)) ||
-        (asset.device_type && asset.device_type.toLowerCase().includes(term)) ||
-        (asset.model_name && asset.model_name.toLowerCase().includes(term)) ||
-        (asset.serial_number && asset.serial_number.toLowerCase().includes(term)) ||
-        (asset.unit_price && asset.unit_price.toString().includes(term))
-      );
+      result = result.filter(asset => [
+        asset.oracle_number,
+        asset.device_type,
+        asset.model_name,
+        asset.brand_name,
+        asset.serial_number,
+        asset.unit_price,
+        asset.purchase_date,
+        asset.warranty_expiry,
+        asset.vendor_name,
+        asset.tender_no,
+        getStatusText(asset),
+        asset.notes,
+      ].some(value => String(value ?? '').toLowerCase().includes(term)));
     }
 
-    // Purchase date filter
+    // Purchase date range filter
     if (purchaseDateStart) {
-      result = result.filter(asset => asset.purchase_date && asset.purchase_date >= purchaseDateStart);
+      result = result.filter(asset => {
+        if (!asset.purchase_date) return false;
+        const assetDate = new Date(asset.purchase_date);
+        if (Number.isNaN(assetDate.getTime())) return false;
+        if (purchaseDateStart) {
+          const fromDate = new Date(`${purchaseDateStart}T00:00:00`);
+          if (assetDate < fromDate) return false;
+        }
+        return true;
+      });
     }
 
     return result;
-  }, [assets, searchTerm, purchaseDateStart]);
+  }, [assets, searchTerm, purchaseDateStart, assetStatusFilter]);
 
   // Pagination calculations
   const totalPages = Math.ceil(filteredAssets.length / itemsPerPage);
@@ -89,7 +135,7 @@ const AllAssetsModal = ({ onClose, assets: initialAssets, stockOnly = false }) =
 
   const handleExport = (exportFilteredOnly) => {
     const dataToExport = exportFilteredOnly ? filteredAssets : assets;
-    
+
     if (dataToExport.length === 0) {
       alert('No data to export');
       return;
@@ -97,34 +143,34 @@ const AllAssetsModal = ({ onClose, assets: initialAssets, stockOnly = false }) =
 
     const headers = [
       'Oracle Number',
-      'Device Name',
-      'Device Type',
-      'Device Brand',
-      'Model Name',
+      'Type',
+      'Model',
+      'Brand',
       'Serial Number',
-      'Unit Price',
+      'Price (PKR)',
       'Purchase Date',
       'Warranty Expiry',
-      'Vendor Name',
-      'Tender Name',
+      'Vendor',
+      'Tender No',
+      'Status',
       'Notes'
     ];
-    
+
     const csvContent = [
       headers.join(','),
       ...dataToExport.map(asset => [
         asset.oracle_number || '',
-        asset.device_name || '',
-        asset.type || '',
-        asset.brand || '',
-        asset.model || '',
+        asset.device_type || '',
+        asset.model_name || '',
+        asset.brand_name || '',
         asset.serial_number || '',
-        asset.price || asset.purchase_price || '',
+        asset.unit_price ? `₨${asset.unit_price.toLocaleString()}` : '₨0',
         asset.purchase_date || '',
         asset.warranty_expiry || '',
-        asset.vendor_name || asset.supplier || '',
-        asset.tender_name || '',
-        asset.notes || asset.description || ''
+        asset.vendor_name || '',
+        asset.tender_no || '',
+        getStatusText(asset),
+        asset.notes || ''
       ].map(field => `"${field}"`).join(','))
     ].join('\n');
 
@@ -137,6 +183,49 @@ const AllAssetsModal = ({ onClose, assets: initialAssets, stockOnly = false }) =
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+  };
+
+  const handlePDFDownload = () => {
+    const doc = new jsPDF('l', 'mm', 'a4'); // landscape
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+    const margin = 20;
+    let yPosition = margin;
+
+    // Title
+    doc.setFontSize(20);
+    doc.setFont('helvetica', 'bold');
+    doc.text('All Assets Report', pageWidth / 2, yPosition, { align: 'center' });
+    yPosition += 20;
+
+    // Table data
+    const tableData = filteredAssets.map(asset => [
+      asset.oracle_number || '-',
+      asset.device_type || '-',
+      asset.model_name || '-',
+      asset.brand_name || '-',
+      asset.serial_number || '-',
+      asset.unit_price ? `₨${asset.unit_price.toLocaleString()}` : '₨0',
+      asset.purchase_date || '-',
+      asset.warranty_expiry || '-',
+      asset.vendor_name || '-',
+      asset.tender_no || '-',
+      getStatusText(asset),
+      asset.notes || '-'
+    ]);
+
+    doc.autoTable({
+      startY: yPosition,
+      head: [['Oracle Number', 'Type', 'Model', 'Brand', 'Serial Number', 'Price (PKR)', 'Purchase Date', 'Warranty Expiry', 'Vendor', 'Tender No', 'Status', 'Notes']],
+      body: tableData,
+      theme: 'grid',
+      styles: { fontSize: 6 },
+      headStyles: { fillColor: [41, 128, 185] },
+      margin: { left: margin, right: margin },
+    });
+
+    // Save the PDF
+    doc.save('all_assets_report.pdf');
   };
 
   const getStatusBadge = (asset) => {
@@ -268,8 +357,8 @@ const AllAssetsModal = ({ onClose, assets: initialAssets, stockOnly = false }) =
   };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-7xl max-h-[95vh] flex flex-col">
+    <div className="all-assets-modal fixed inset-0 bg-black bg-opacity-50 backdrop-blur-sm flex items-center justify-center z-50 px-2.5 py-4">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-none max-h-[95vh] flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b border-gray-200 bg-gradient-to-r from-blue-50 to-indigo-50">
           <div className="flex items-center space-x-3">
@@ -283,17 +372,26 @@ const AllAssetsModal = ({ onClose, assets: initialAssets, stockOnly = false }) =
               <p className="text-sm text-gray-600">Manage and view all asset information</p>
             </div>
           </div>
-          <button
-            onClick={onClose}
-            className="w-10 h-10 rounded-full bg-white hover:bg-gray-50 flex items-center justify-center transition-colors duration-200 shadow-md"
-          >
-            <FaTimes className="text-gray-500" />
-          </button>
+          <div className="flex items-center space-x-2">
+            <button
+              onClick={handlePDFDownload}
+              className="w-10 h-10 rounded-full bg-white hover:bg-gray-50 flex items-center justify-center transition-colors duration-200 shadow-md"
+              title="Download PDF"
+            >
+              <FaDownload className="text-gray-500" />
+            </button>
+            <button
+              onClick={onClose}
+              className="w-10 h-10 rounded-full bg-white hover:bg-gray-50 flex items-center justify-center transition-colors duration-200 shadow-md"
+            >
+              <FaTimes className="text-gray-500" />
+            </button>
+          </div>
         </div>
 
         {/* Filters and Search */}
         <div className="p-6 border-b border-gray-200 bg-gray-50">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 mb-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4 mb-4">
             {/* Search Input */}
             <div className="relative lg:col-span-2">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -323,7 +421,7 @@ const AllAssetsModal = ({ onClose, assets: initialAssets, stockOnly = false }) =
               <option value="buyback">Buyback</option>
             </select>
 
-            {/* Date Filter */}
+            {/* Date Filter From */}
             <div className="relative">
               <input
                 type="date"
@@ -331,7 +429,7 @@ const AllAssetsModal = ({ onClose, assets: initialAssets, stockOnly = false }) =
                 onChange={(e) => setPurchaseDateStart(e.target.value)}
                 className="block w-full px-3 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white text-sm"
               />
-              <label className="absolute -top-2 left-2 bg-white px-1 text-xs text-gray-500">Purchase Date From</label>
+                <label className="absolute -top-2 left-2 bg-white px-1 text-xs text-gray-500">Date of Purchase (DOP)</label>
             </div>
 
             {/* Export Buttons */}

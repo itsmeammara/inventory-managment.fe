@@ -23,8 +23,8 @@ const Layout = () => {
   };
 
   return (
-    <div style={{ display: 'flex', height: '100vh', flexDirection: 'column' }}>
-      <div style={{ display: 'flex', height: '100%' }}>
+    <div className="app-layout" style={{ display: 'flex', height: '100vh', flexDirection: 'column' }}>
+      <div className="app-frame" style={{ display: 'flex', height: '100%' }}>
         <Sidebar isOpen={sidebarOpen} />
         {sidebarOpen && <div className="sidebar-backdrop" onClick={toggleSidebar} />}
         <div
@@ -36,7 +36,7 @@ const Layout = () => {
           }}
         >
           <Header toggleSidebar={toggleSidebar} sidebarOpen={sidebarOpen} />
-          <main style={{ flexGrow: 1, padding: 0, overflow: 'auto' }}>
+          <main className="app-main" style={{ flexGrow: 1, padding: 0, overflow: 'auto' }}>
             <Outlet />
           </main>
         </div>

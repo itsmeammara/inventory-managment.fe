@@ -4,6 +4,7 @@ import axios from "axios";
 import { ArrowLeft, ShoppingCart, AlertTriangle, Download, Search, X, ChevronLeft, ChevronRight } from 'lucide-react';
 
 import { formatDate, formatDateTime } from "../utils/dateFormatter";
+import { API_URL } from '../config';
 
 function ReturnPage() {
   const location = useLocation();
@@ -60,9 +61,22 @@ function ReturnPage() {
   const [itemsPerPage] = useState(10);
 
   const fetchAssignedOracleNumbers = () => {
-    axios.get("http://localhost:5000/api/assets/assigned")
+    axios.get(`${API_URL}/api/assets/assigned`)
       .then(res => {
-        setOracleNumbers(res.data);
+        // Filter out assets that are under repair
+        axios.get(`${API_URL}/api/repairs/under-repair/oracle-numbers`)
+          .then(repairRes => {
+            const underRepairOracleNumbers = repairRes.data.oracle_numbers || [];
+            const filteredOracleNumbers = res.data.filter(oracleNumber =>
+              !underRepairOracleNumbers.includes(oracleNumber)
+            );
+            setOracleNumbers(filteredOracleNumbers);
+          })
+          .catch(err => {
+            console.error("Failed to fetch under repair oracle numbers", err);
+            // If we can't fetch under repair numbers, show all assigned assets
+            setOracleNumbers(res.data);
+          });
       })
       .catch(err => {
         console.error("Failed to fetch assigned oracle numbers", err);
@@ -70,7 +84,7 @@ function ReturnPage() {
   };
 
   const fetchReturns = () => {
-    axios.get("http://localhost:5000/api/returns")
+    axios.get(`${API_URL}/api/returns`)
       .then(res => {
         const normalized = res.data.map(asset => ({ ...asset, return_type: String(asset.return_type).trim().toLowerCase() }));
         setReturnedAssets(normalized.filter(a => a.return_type === 'returned_to_inventory'));
@@ -209,11 +223,37 @@ function ReturnPage() {
     const oracleNumber = e.target.value;
     setFormData({ ...formData, oracle_number: oracleNumber });
 
+    // Clear any previous errors
+    setErrors(prev => ({ ...prev, oracle_number: "", submit: "" }));
+
     if (oracleNumber) {
       try {
-        const response = await axios.get(`http://localhost:5000/api/assets/${oracleNumber}/assignment-details`);
+        // Check if asset is under repair
+        const repairResponse = await axios.get(`${API_URL}/api/repairs/under-repair/oracle-numbers`);
+        const underRepairOracleNumbers = repairResponse.data.oracle_numbers || [];
+
+        if (underRepairOracleNumbers.includes(oracleNumber)) {
+          setErrors(prev => ({
+            ...prev,
+            oracle_number: "This asset is currently under repair and cannot be processed here."
+          }));
+          // Clear the form data if asset is under repair
+          setFormData(prev => ({
+            ...prev,
+            asset_type: "",
+            asset_model: "",
+            employee_name: "",
+            employee_department: "",
+            employee_designation: "",
+            allocation_date: "",
+            expected_return_date: ""
+          }));
+          return;
+        }
+
+        const response = await axios.get(`${API_URL}/api/assets/${oracleNumber}/assignment-details`);
         const assignmentData = response.data;
-        
+
         setFormData(prev => ({
           ...prev,
           asset_type: assignmentData.asset_type || "",
@@ -226,6 +266,10 @@ function ReturnPage() {
         }));
       } catch (error) {
         console.error("Failed to fetch assignment details", error);
+        setErrors(prev => ({
+          ...prev,
+          oracle_number: "Failed to validate Oracle Number. Please try again."
+        }));
       }
     }
   };
@@ -323,7 +367,7 @@ function ReturnPage() {
         }
       });
 
-      await axios.post("http://localhost:5000/api/returns", formDataToSend, {
+      await axios.post(`${API_URL}/api/returns`, formDataToSend, {
         headers: {
           'Content-Type': 'multipart/form-data'
         }
@@ -596,8 +640,8 @@ function ReturnPage() {
               >
                 <option value="">Select Condition</option>
                 <option value="Good">Good</option>
-                <option value="Minor Damage">Minor Damage</option>
-                <option value="Major Damage">Major Damage</option>
+                <option value="Minor Damaged">Minor Damaged</option>
+                <option value="Major Damaged">Major Damaged</option>
               </select>
             </div>
 
@@ -714,8 +758,8 @@ function ReturnPage() {
                   >
                     <option value="All">All Conditions</option>
                     <option value="Good">Good</option>
-                    <option value="Minor Damage">Minor Damage</option>
-                    <option value="Major Damage">Major Damage</option>
+                    <option value="Minor Damaged">Minor Damaged</option>
+                    <option value="Major Damaged">Major Damaged</option>
                   </select>
 
                   <div className="flex space-x-2">
@@ -794,8 +838,8 @@ function ReturnPage() {
                             <td className="px-4 py-3 text-sm">
                               <span className={`px-2 py-1 text-xs font-medium rounded-full ${
                                 asset.condition === 'Good' ? 'bg-green-100 text-green-800' :
-                                asset.condition === 'Minor Damage' ? 'bg-yellow-100 text-yellow-800' :
-                                asset.condition === 'Major Damage' ? 'bg-red-100 text-red-800' :
+                                asset.condition === 'Minor Damaged' ? 'bg-yellow-100 text-yellow-800' :
+                                asset.condition === 'Major Damaged' ? 'bg-red-100 text-red-800' :
                                 'bg-gray-100 text-gray-800'
                               }`}>
                                 {asset.condition || 'N/A'}
@@ -923,8 +967,13 @@ function ReturnPage() {
                             <td className="px-4 py-3 text-sm text-gray-900">{formatDate(asset.expected_return_date)}</td>
                             <td className="px-4 py-3 text-sm text-gray-900">{formatDate(asset.return_date)}</td>
                             <td className="px-4 py-3 text-sm">
-                              <span className="px-2 py-1 text-xs font-medium rounded-full bg-teal-100 text-teal-800">
-                                Buyback
+                              <span className={`px-2 py-1 text-xs font-medium rounded-full ${
+                                asset.condition === 'Good' ? 'bg-green-100 text-green-800' :
+                                asset.condition === 'Minor Damaged' ? 'bg-yellow-100 text-yellow-800' :
+                                asset.condition === 'Major Damaged' ? 'bg-red-100 text-red-800' :
+                                'bg-gray-100 text-gray-800'
+                              }`}>
+                                {asset.condition || ''}
                               </span>
                             </td>
                             <td className="px-4 py-3 text-sm text-gray-900">{asset.voucher ? 'Yes' : 'No'}</td>
@@ -1051,8 +1100,8 @@ function ReturnPage() {
                             <td className="px-4 py-3 text-sm">
                               <span className={`px-2 py-1 text-xs font-medium rounded-full ${
                                 asset.condition === 'Good' ? 'bg-green-100 text-green-800' :
-                                asset.condition === 'Minor Damage' ? 'bg-yellow-100 text-yellow-800' :
-                                asset.condition === 'Major Damage' ? 'bg-red-100 text-red-800' :
+                                asset.condition === 'Minor Damaged' ? 'bg-yellow-100 text-yellow-800' :
+                                asset.condition === 'Major Damaged' ? 'bg-red-100 text-red-800' :
                                 'bg-gray-100 text-gray-800'
                               }`}>
                                 {asset.condition || 'N/A'}

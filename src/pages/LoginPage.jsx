@@ -1,6 +1,8 @@
 import { useNavigate } from 'react-router-dom';
 import React, { useState } from "react";
 import axios from "axios";
+import { API_URL } from '../config';
+import ThemeToggle from '../components/ThemeToggle';
 import { FaUser, FaLock, FaEye, FaEyeSlash, FaShieldAlt } from 'react-icons/fa';
 
 const LoginPage = () => {
@@ -16,14 +18,16 @@ const LoginPage = () => {
     setIsLoading(true);
 
     try {
-      const response = await axios.post("http://localhost:5000/api/auth/login", {
-        username,
-        password
-      });
+    const response = await axios.post(`${API_URL}/api/auth/login`, {
+          username,
+          password
+        });
 
       console.log('Login response:', response);
 
       if (response.data.user) {
+        // Store user info in localStorage
+        localStorage.setItem('user', JSON.stringify(response.data.user));
         navigate("/dashboard");
       } else {
         alert("Invalid credentials");
@@ -37,71 +41,59 @@ const LoginPage = () => {
   };
 
   return (
-    <div className="min-h-screen relative flex items-center justify-center p-4 overflow-hidden">
-      {/* Background Image */}
-      <div 
-        className="absolute inset-0 bg-cover bg-center bg-no-repeat"
-        style={{ backgroundImage: 'url(/background.jpg)' }}
-      ></div>
-      
-      {/* Dark Overlay */}
-      <div className="absolute inset-0 bg-black bg-opacity-50"></div>
-
-      {/* Background Pattern */}
-      <div className="absolute inset-0 opacity-10">
-        <div className="absolute top-0 left-0 w-96 h-96 bg-white rounded-full mix-blend-multiply filter blur-xl animate-pulse"></div>
-        <div className="absolute top-0 right-0 w-96 h-96 bg-blue-300 rounded-full mix-blend-multiply filter blur-xl animate-pulse animation-delay-2000"></div>
-        <div className="absolute bottom-0 left-0 w-96 h-96 bg-indigo-300 rounded-full mix-blend-multiply filter blur-xl animate-pulse animation-delay-4000"></div>
-      </div>
-
-      {/* Logo Section */}
-      <div className="absolute top-8 left-8 z-10">
-        <div className="flex items-center space-x-3">
-          <div className="w-12 h-12 bg-white rounded-xl flex items-center justify-center shadow-lg">
-            <img src="nepra_logo.png" alt="NEPRA Logo" className="w-8 h-8 object-contain" />
-          </div>
-          <div className="text-white">
-            <h2 className="text-xl font-bold">NEPRA</h2>
-            <p className="text-sm opacity-80">IT Asset Control</p>
-          </div>
+    <div className="auth-screen auth-login">
+      <ThemeToggle className="auth-theme-toggle" />
+      <section className="auth-visual" style={{ backgroundImage: 'url(/background.jpg)' }}>
+        <div className="auth-brand">
+          <div className="auth-brand-mark"><img src="/nepra_logo.png" alt="NEPRA Logo" /></div>
+          <div><h2>NEPRA</h2><p>IT Asset Control</p></div>
         </div>
-      </div>
+        <div className="auth-story">
+          <span className="auth-eyebrow">INVENTORY MANAGEMENT</span>
+          <h2>Every asset.<br /><span>Accounted for.</span></h2>
+          <p>A clear view of the equipment, people, and work that keep your organization moving.</p>
+          <div className="auth-story-rule"><span></span><span></span><span></span></div>
+        </div>
+        <p className="auth-visual-caption">NEPRA · IT ASSET CONTROL</p>
+      </section>
 
-      {/* Main Login Container */}
-      <div className="w-full max-w-md z-10">
-        <div className="bg-white/95 backdrop-blur-lg rounded-3xl shadow-2xl p-8 border border-white/20">
-          {/* Header */}
-          <div className="text-center mb-8">
-            
-            <h1 className="text-3xl font-bold text-gray-900 mb-2">Welcome Back</h1>
-            <p className="text-gray-600">Sign in to your IT Inventory account</p>
+      <main className="auth-main">
+        <div className="auth-card">
+          <div className="auth-mobile-brand">
+            <div className="auth-brand-mark"><img src="/nepra_logo.png" alt="NEPRA Logo" /></div>
+            <span>NEPRA <small>IT Asset Control</small></span>
+          </div>
+          <div className="auth-heading">
+            <span className="auth-kicker">SECURE ACCESS</span>
+            <h1>Welcome back</h1>
+            <p>Sign in to your IT Inventory account</p>
           </div>
 
           {/* Login Form */}
-          <form onSubmit={handleLogin} className="space-y-6">
+          <form onSubmit={handleLogin} className="auth-form">
             {/* Username Field */}
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-gray-700 block">Username</label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+            <div className="auth-field">
+              <label className="text-sm font-medium text-gray-700 block">Email</label>
+              <div className="auth-input-wrap relative">
+                <div className="auth-field-icon absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                   <FaUser className="text-gray-400" />
                 </div>
                 <input
                   type="text"
-                  placeholder="Enter your username"
+                  placeholder="Enter your email"
                   required
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white text-gray-900 placeholder-gray-500 transition-all duration-200"
+                  className="auth-input w-full pl-10 pr-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white text-gray-900 placeholder-gray-500 transition-all duration-200"
                 />
               </div>
             </div>
 
             {/* Password Field */}
-            <div className="space-y-2">
+            <div className="auth-field">
               <label className="text-sm font-medium text-gray-700 block">Password</label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+              <div className="auth-input-wrap relative">
+                <div className="auth-field-icon absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                   <FaLock className="text-gray-400" />
                 </div>
                 <input
@@ -110,12 +102,12 @@ const LoginPage = () => {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full pl-10 pr-12 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white text-gray-900 placeholder-gray-500 transition-all duration-200"
+                  className="auth-input w-full pl-10 pr-12 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white text-gray-900 placeholder-gray-500 transition-all duration-200"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 right-0 pr-3 flex items-center"
+                  className="auth-password-toggle absolute inset-y-0 right-0 pr-3 flex items-center"
                 >
                   {showPassword ? (
                     <FaEyeSlash className="text-gray-400 hover:text-gray-600 transition-colors duration-200" />
@@ -127,7 +119,7 @@ const LoginPage = () => {
             </div>
 
             {/* Remember Me & Forgot Password */}
-            <div className="flex items-center justify-between">
+            <div className="auth-options flex items-center justify-between">
               <label className="flex items-center space-x-2 cursor-pointer">
                 <input
                   type="checkbox"
@@ -150,7 +142,7 @@ const LoginPage = () => {
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full bg-gradient-to-r from-green-600 to-emerald-600 text-white py-3 rounded-xl font-semibold hover:from-green-700 hover:to-emerald-700 focus:ring-4 focus:ring-green-300 transition-all duration-200 transform hover:scale-[1.02] disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
+              className="auth-submit w-full bg-gradient-to-r from-green-600 to-emerald-600 text-white py-3 rounded-xl font-semibold hover:from-green-700 hover:to-emerald-700 focus:ring-4 focus:ring-green-300 transition-all duration-200 transform hover:scale-[1.02] disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
             >
               {isLoading ? (
                 <div className="flex items-center justify-center space-x-2">
@@ -164,7 +156,7 @@ const LoginPage = () => {
           </form>
 
           {/* Register Link */}
-          <div className="mt-8 text-center">
+          <div className="auth-switch mt-8 text-center">
             <p className="text-gray-600">
               Don't have an account?{" "}
               <a
@@ -177,25 +169,19 @@ const LoginPage = () => {
           </div>
 
           {/* Security Badge */}
-          <div className="mt-6 flex items-center justify-center space-x-2 text-xs text-gray-500">
+          <div className="auth-security mt-6 flex items-center justify-center space-x-2 text-xs text-gray-500">
             <FaShieldAlt className="text-green-500" />
             <span>Secured by SSL encryption</span>
           </div>
         </div>
 
         {/* Footer */}
-        <div className="text-center mt-8 text-white/80 text-sm">
+        <div className="auth-footer text-center mt-8 text-white/80 text-sm">
           <p>&copy; 2024 NEPRA IT Asset Management System</p>
           <p className="mt-1">All rights reserved</p>
         </div>
-      </div>
 
-      {/* Decorative Elements */}
-      <div className="absolute top-1/2 right-8 transform -translate-y-1/2 hidden lg:block">
-        <div className="w-64 h-64 border border-white/20 rounded-full"></div>
-        <div className="w-48 h-48 border border-white/20 rounded-full absolute top-8 left-8"></div>
-        <div className="w-32 h-32 border border-white/20 rounded-full absolute top-16 left-16"></div>
-      </div>
+      </main>
     </div>
   );
 };

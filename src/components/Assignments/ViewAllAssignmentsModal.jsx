@@ -1,8 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { calculateTimeCovered } from '../../utils/dateFormatter';
-
-const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000/api';
+import { API_URL } from '../../config';
 
 const ViewAllAssignmentsModal = ({ isOpen, onClose }) => {
   const [allAssignments, setAllAssignments] = useState([]);
@@ -10,7 +9,7 @@ const ViewAllAssignmentsModal = ({ isOpen, onClose }) => {
   const [loading, setLoading] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterType, setFilterType] = useState('all');
-  const [filterStatus, setFilterStatus] = useState('all');
+
   const [sortBy, setSortBy] = useState('assignmentDate');
   const [sortOrder, setSortOrder] = useState('desc');
 
@@ -22,12 +21,12 @@ const ViewAllAssignmentsModal = ({ isOpen, onClose }) => {
 
   useEffect(() => {
     applyFilters();
-  }, [allAssignments, searchTerm, filterType, filterStatus, sortBy, sortOrder]);
+  }, [allAssignments, searchTerm, filterType, sortBy, sortOrder]);
 
   const fetchAllAssignments = async () => {
     setLoading(true);
     try {
-      const res = await axios.get(`${API_URL}/assignments/all`);
+      const res = await axios.get(`${API_URL}/api/assignments/all`);
       const formattedAssignments = res.data
         .filter(assignment => {
           // Only show assets currently assigned or under repair but still assigned
@@ -88,11 +87,6 @@ const ViewAllAssignmentsModal = ({ isOpen, onClose }) => {
       filtered = filtered.filter(assignment => assignment.type === filterType);
     }
 
-    // Status filter
-    if (filterStatus !== 'all') {
-      filtered = filtered.filter(assignment => assignment.status === filterStatus);
-    }
-
     // Sort
     filtered.sort((a, b) => {
       let aVal, bVal;
@@ -129,26 +123,32 @@ const ViewAllAssignmentsModal = ({ isOpen, onClose }) => {
     setFilteredAssignments(filtered);
   };
 
-  const handleDownload = () => {
+const handleDownload = () => {
     const csvContent = [
       ['Oracle Number', 'Serial Number', 'Device Name', 'Type', 'Employee Name', 'Designation', 
-        'Department', 'Assignment Date', 'Expected Return Date', 'Time Covered',
+        'Department', 'Assignment Date', 'Expected Return Date', 'Time Covered', 'Time Remaining',
         'Status', 'Allocation Voucher', 'Notes'],
-      ...filteredAssignments.map(assignment => [
-        assignment.oracleNumber,
-        assignment.serialNumber,
-        assignment.deviceName,
-        assignment.type,
-        assignment.employeeName,
-        assignment.designation,
-        assignment.department,
-        assignment.assignmentDate,
-        assignment.expectedReturnDate,
-        calculateTimeCovered(assignment.assignmentDate, assignment.expectedReturnDate),
-        assignment.status,
-        assignment.allocationVoucher,
-        assignment.notes
-      ])
+      ...filteredAssignments.map(assignment => {
+        const remainingTimeFormatted = assignment.remainingTime <= 0
+          ? 'Overdue'
+          : `${assignment.remainingTime} days`;
+        return [
+          assignment.oracleNumber,
+          assignment.serialNumber,
+          assignment.deviceName,
+          assignment.type,
+          assignment.employeeName,
+          assignment.designation,
+          assignment.department,
+          assignment.assignmentDate,
+          assignment.expectedReturnDate,
+          calculateTimeCovered(assignment.assignmentDate, assignment.expectedReturnDate),
+          remainingTimeFormatted,
+          assignment.status,
+          assignment.allocationVoucher,
+          assignment.notes
+        ];
+      })
     ].map(row => row.join(',')).join('\n');
 
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -227,8 +227,8 @@ const ViewAllAssignmentsModal = ({ isOpen, onClose }) => {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-7xl max-h-[90vh] flex flex-col">
+    <div className="fixed inset-0 bg-black bg-opacity-50 backdrop-blur-sm flex items-center justify-center z-50 px-2.5 py-4">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-none max-h-[90vh] flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b border-gray-200">
           <div className="flex items-center space-x-3">
@@ -254,7 +254,7 @@ const ViewAllAssignmentsModal = ({ isOpen, onClose }) => {
 
         {/* Filters */}
         <div className="p-6 border-b border-gray-200 bg-gray-50">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4 mb-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 mb-4">
             {/* Search Input */}
             <div className="relative lg:col-span-2">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -284,17 +284,6 @@ const ViewAllAssignmentsModal = ({ isOpen, onClose }) => {
             </select>
 
             {/* Status Filter */}
-            <select
-              value={filterStatus}
-              onChange={(e) => setFilterStatus(e.target.value)}
-              className="block w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 bg-white"
-            >
-              <option value="all">All Status</option>
-              <option value="Assigned">Assigned</option>
-              <option value="Under Repair">Under Repair</option>
-              <option value="Returned">Returned</option>
-              <option value="Overdue">Overdue</option>
-            </select>
 
             {/* Sort By */}
             <select

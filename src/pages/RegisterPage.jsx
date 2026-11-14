@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import axios from 'axios';
+import { API_URL } from '../config';
 import { useNavigate } from 'react-router-dom';
+import ThemeToggle from '../components/ThemeToggle';
 import { FaUser, FaLock, FaEye, FaEyeSlash, FaEnvelope, FaUserPlus, FaShieldAlt, FaCheck } from 'react-icons/fa';
 
 function RegistrationPage() {
@@ -36,7 +38,7 @@ function RegistrationPage() {
     }
 
     try {
-      const response = await axios.post('http://localhost:5000/api/auth/register', {
+  const response = await axios.post(`${API_URL}/api/auth/register`, {
         username,
         password,
         email,
@@ -60,68 +62,54 @@ function RegistrationPage() {
   const passwordStrength = getPasswordStrength(password);
 
   return (
-    <div className="min-h-screen relative flex items-center justify-center p-4 overflow-hidden">
-      {/* Background Image */}
-      <div 
-        className="absolute inset-0 bg-cover bg-center bg-no-repeat"
-        style={{ backgroundImage: 'url(/background.jpg)' }}
-      ></div>
-      
-      {/* Dark Overlay */}
-      <div className="absolute inset-0 bg-black bg-opacity-50"></div>
-
-      {/* Background Pattern */}
-      <div className="absolute inset-0 opacity-10">
-        <div className="absolute top-0 left-0 w-96 h-96 bg-white rounded-full mix-blend-multiply filter blur-xl animate-pulse"></div>
-        <div className="absolute top-0 right-0 w-96 h-96 bg-blue-300 rounded-full mix-blend-multiply filter blur-xl animate-pulse animation-delay-2000"></div>
-        <div className="absolute bottom-0 left-0 w-96 h-96 bg-indigo-300 rounded-full mix-blend-multiply filter blur-xl animate-pulse animation-delay-4000"></div>
-      </div>
-
-      {/* Logo Section */}
-      <div className="absolute top-8 left-8 z-10">
-        <div className="flex items-center space-x-3">
-          <div className="w-12 h-12 bg-white rounded-xl flex items-center justify-center shadow-lg">
-            <img src="logo_NEPRA.png" alt="NEPRA Logo" className="w-8 h-8 object-contain" />
-          </div>
-          <div className="text-white">
-            <h2 className="text-xl font-bold">NEPRA</h2>
-            <p className="text-sm opacity-80">IT Asset Control</p>
-          </div>
+    <div className="auth-screen auth-register">
+      <ThemeToggle className="auth-theme-toggle" />
+      <section className="auth-visual" style={{ backgroundImage: 'url(/background.jpg)' }}>
+        <div className="auth-brand">
+          <div className="auth-brand-mark"><img src="/nepra_logo.png" alt="NEPRA Logo" /></div>
+          <div><h2>NEPRA</h2><p>IT Asset Control</p></div>
         </div>
-      </div>
+        <div className="auth-story">
+          <span className="auth-eyebrow">INVENTORY MANAGEMENT</span>
+          <h2>Control the<br /><span>whole picture.</span></h2>
+          <p>Bring your organization’s equipment and activity into one considered view.</p>
+          <div className="auth-story-rule"><span></span><span></span><span></span></div>
+        </div>
+        <p className="auth-visual-caption">NEPRA · IT ASSET CONTROL</p>
+      </section>
 
-      {/* Main Registration Container */}
-      <div className="w-full max-w-lg z-10">
-        <div className="bg-white/95 backdrop-blur-lg rounded-3xl shadow-2xl p-8 border border-white/20">
-          {/* Header */}
-          <div className="text-center mb-2">
-            {/* <div className="w-16 h-16 bg-gradient-to-br from-green-500 to-emerald-600 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg">
-              <FaUserPlus className="text-white text-2xl" />
-            </div> */}
-            <h1 className="text-3xl font-bold text-gray-900 mb-2">Create Account</h1>
-            <p className="text-gray-600">Join the IT Inventory Management System</p>
+      <main className="auth-main auth-main-register">
+        <div className="auth-card auth-card-register">
+          <div className="auth-mobile-brand">
+            <div className="auth-brand-mark"><img src="/nepra_logo.png" alt="NEPRA Logo" /></div>
+            <span>NEPRA <small>IT Asset Control</small></span>
+          </div>
+          <div className="auth-heading">
+            <span className="auth-kicker">NEW USER</span>
+            <h1>Create account</h1>
+            <p>Join the IT Inventory Management System</p>
           </div>
 
           {/* Success/Error Messages */}
           {error && (
-            <div className="mb-1 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl">
+            <div className="auth-message auth-message-error mb-1 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl">
               {error}
             </div>
           )}
           {success && (
-            <div className="mb-1 bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-xl flex items-center">
+            <div className="auth-message auth-message-success mb-1 bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-xl flex items-center">
               <FaCheck className="mr-2" />
               {success}
             </div>
           )}
 
           {/* Registration Form */}
-          <form onSubmit={handleRegister} className="space-y-1">
+          <form onSubmit={handleRegister} className="auth-form auth-register-form">
             {/* Full Name Field */}
-            <div className="space-y-1">
+            <div className="auth-field">
               <label className="text-sm font-medium text-gray-700 block">Full Name</label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+              <div className="auth-input-wrap relative">
+                <div className="auth-field-icon absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                   <FaUser className="text-gray-400" />
                 </div>
                 <input
@@ -130,16 +118,16 @@ function RegistrationPage() {
                   required
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-green-500 bg-white text-gray-900 placeholder-gray-500 transition-all duration-200"
+                  className="auth-input w-full pl-10 pr-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-green-500 bg-white text-gray-900 placeholder-gray-500 transition-all duration-200"
                 />
               </div>
             </div>
 
             {/* Username Field */}
-            <div className="space-y-1">
+            <div className="auth-field">
               <label className="text-sm font-medium text-gray-700 block">Username</label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+              <div className="auth-input-wrap relative">
+                <div className="auth-field-icon absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                   <FaUser className="text-gray-400" />
                 </div>
                 <input
@@ -148,16 +136,16 @@ function RegistrationPage() {
                   required
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-green-500 bg-white text-gray-900 placeholder-gray-500 transition-all duration-200"
+                  className="auth-input w-full pl-10 pr-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-green-500 bg-white text-gray-900 placeholder-gray-500 transition-all duration-200"
                 />
               </div>
             </div>
 
             {/* Email Field */}
-            <div className="space-y-1">
+            <div className="auth-field auth-field-wide">
               <label className="text-sm font-medium text-gray-700 block">Email Address</label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+              <div className="auth-input-wrap relative">
+                <div className="auth-field-icon absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                   <FaEnvelope className="text-gray-400" />
                 </div>
                 <input
@@ -166,16 +154,16 @@ function RegistrationPage() {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-green-500 bg-white text-gray-900 placeholder-gray-500 transition-all duration-200"
+                  className="auth-input w-full pl-10 pr-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-green-500 bg-white text-gray-900 placeholder-gray-500 transition-all duration-200"
                 />
               </div>
             </div>
 
             {/* Password Field */}
-            <div className="space-y-1">
+            <div className="auth-field">
               <label className="text-sm font-medium text-gray-700 block">Password</label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+              <div className="auth-input-wrap relative">
+                <div className="auth-field-icon absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                   <FaLock className="text-gray-400" />
                 </div>
                 <input
@@ -184,12 +172,12 @@ function RegistrationPage() {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full pl-10 pr-12 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-green-500 bg-white text-gray-900 placeholder-gray-500 transition-all duration-200"
+                  className="auth-input w-full pl-10 pr-12 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-green-500 bg-white text-gray-900 placeholder-gray-500 transition-all duration-200"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 right-0 pr-3 flex items-center"
+                  className="auth-password-toggle absolute inset-y-0 right-0 pr-3 flex items-center"
                 >
                   {showPassword ? (
                     <FaEyeSlash className="text-gray-400 hover:text-gray-600 transition-colors duration-200" />
@@ -200,7 +188,7 @@ function RegistrationPage() {
               </div>
               {/* Password Strength Indicator */}
               {password && (
-                <div className="mt-2">
+                <div className="auth-strength mt-2">
                   <div className="flex justify-between items-center mb-1">
                     <span className="text-xs text-gray-500">Password strength</span>
                     <span className={`text-xs font-medium ${
@@ -221,10 +209,10 @@ function RegistrationPage() {
             </div>
 
             {/* Confirm Password Field */}
-            <div className="space-y-1">
+            <div className="auth-field">
               <label className="text-sm font-medium text-gray-700 block">Confirm Password</label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+              <div className="auth-input-wrap relative">
+                <div className="auth-field-icon absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                   <FaLock className="text-gray-400" />
                 </div>
                 <input
@@ -233,7 +221,7 @@ function RegistrationPage() {
                   required
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  className={`w-full pl-10 pr-12 py-3 border rounded-xl focus:ring-2 bg-white text-gray-900 placeholder-gray-500 transition-all duration-200 ${
+                  className={`auth-input w-full pl-10 pr-12 py-3 border rounded-xl focus:ring-2 bg-white text-gray-900 placeholder-gray-500 transition-all duration-200 ${
                     confirmPassword && password !== confirmPassword
                       ? 'border-red-300 focus:ring-red-500 focus:border-red-500'
                       : 'border-gray-300 focus:ring-green-500 focus:border-green-500'
@@ -242,7 +230,7 @@ function RegistrationPage() {
                 <button
                   type="button"
                   onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                  className="absolute inset-y-0 right-0 pr-3 flex items-center"
+                  className="auth-password-toggle absolute inset-y-0 right-0 pr-3 flex items-center"
                 >
                   {showConfirmPassword ? (
                     <FaEyeSlash className="text-gray-400 hover:text-gray-600 transition-colors duration-200" />
@@ -257,7 +245,7 @@ function RegistrationPage() {
             </div>
 
             {/* Terms and Conditions */}
-            <div className="flex items-start space-x-3 !mb-4">
+            <div className="auth-terms flex items-start space-x-3 !mb-4">
               <input
                 type="checkbox"
                 id="terms"
@@ -281,7 +269,7 @@ function RegistrationPage() {
             <button
               type="submit"
               disabled={isLoading || !agreeToTerms}
-              className="w-full bg-gradient-to-r from-green-600 to-emerald-600 text-white py-3 rounded-xl font-semibold hover:from-green-700 hover:to-emerald-700 focus:ring-4 focus:ring-green-300 transition-all duration-200 transform hover:scale-[1.02] disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
+              className="auth-submit w-full bg-gradient-to-r from-green-600 to-emerald-600 text-white py-3 rounded-xl font-semibold hover:from-green-700 hover:to-emerald-700 focus:ring-4 focus:ring-green-300 transition-all duration-200 transform hover:scale-[1.02] disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
             >
               {isLoading ? (
                 <div className="flex items-center justify-center space-x-2">
@@ -295,7 +283,7 @@ function RegistrationPage() {
           </form>
 
           {/* Login Link */}
-          <div className="mt-2 text-center">
+          <div className="auth-switch mt-2 text-center">
             <p className="text-gray-600">
               Already have an account?{" "}
               <a
@@ -308,25 +296,19 @@ function RegistrationPage() {
           </div>
 
           {/* Security Badge */}
-          <div className=" flex items-center justify-center space-x-2 text-xs text-gray-500">
+          <div className="auth-security flex items-center justify-center space-x-2 text-xs text-gray-500">
             <FaShieldAlt className="text-green-500" />
             <span>Your data is protected and encrypted</span>
           </div>
         </div>
 
         {/* Footer */}
-        <div className="text-center mt-2 text-white/80 text-sm">
+        <div className="auth-footer text-center mt-2 text-white/80 text-sm">
           <p>&copy; 2024 NEPRA IT Asset Management System</p>
           <p className="mt-1">All rights reserved</p>
         </div>
-      </div>
 
-      {/* Decorative Elements */}
-      <div className="absolute top-1/2 right-8 transform -translate-y-1/2 hidden lg:block">
-        <div className="w-64 h-64 border border-white/20 rounded-full"></div>
-        <div className="w-48 h-48 border border-white/20 rounded-full absolute top-8 left-8"></div>
-        <div className="w-32 h-32 border border-white/20 rounded-full absolute top-16 left-16"></div>
-      </div>
+      </main>
     </div>
   );
 }

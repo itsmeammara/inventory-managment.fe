@@ -1,12 +1,12 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { FaTimes, FaPlus, FaCheck, FaExclamationTriangle, FaSave } from 'react-icons/fa';
+import { API_URL } from '../../config';
 
 const AssetFormModal = ({ asset, onClose, onSubmit }) => {
   const [form, setForm] = useState({
     oracle_number: '',
     device_type: '',
-    brand_name: '',
     model_name: '',
     serial_number: '',
     unit_price: '',
@@ -18,12 +18,6 @@ const AssetFormModal = ({ asset, onClose, onSubmit }) => {
   });
 
   const [deviceTypes, setDeviceTypes] = useState([]);
-  const [brands, setBrands] = useState([]);
-  const [customDeviceType, setCustomDeviceType] = useState('');
-  const [customBrand, setCustomBrand] = useState('');
-  const [showCustomDevice, setShowCustomDevice] = useState(false);
-  const [showCustomBrand, setShowCustomBrand] = useState(false);
-  const [selectedDeviceType, setSelectedDeviceType] = useState('');
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const [oracleExists, setOracleExists] = useState(false);
@@ -33,7 +27,7 @@ const AssetFormModal = ({ asset, onClose, onSubmit }) => {
     if (form.oracle_number) {
       const checkOracle = async () => {
         try {
-          const response = await axios.get(`http://localhost:5000/api/assets/check-oracle/${form.oracle_number}`);
+          const response = await axios.get(`${API_URL}/api/assets/check-oracle/${form.oracle_number}`);
           setOracleExists(response.data.exists);
         } catch (error) {
           console.error('Error checking oracle number uniqueness:', error);
@@ -50,7 +44,7 @@ const AssetFormModal = ({ asset, onClose, onSubmit }) => {
     if (form.serial_number) {
       const checkSerial = async () => {
         try {
-          const response = await axios.get(`http://localhost:5000/api/assets/check-serial/${form.serial_number}`);
+          const response = await axios.get(`${API_URL}/api/assets/check-serial/${form.serial_number}`);
           setSerialExists(response.data.exists);
         } catch (error) {
           console.error('Error checking serial number existence:', error);
@@ -67,17 +61,9 @@ const AssetFormModal = ({ asset, onClose, onSubmit }) => {
     fetchDeviceTypes();
   }, []);
 
-  useEffect(() => {
-    if (form.device_type && form.device_type !== 'Other') {
-      fetchBrandsByType(form.device_type);
-    } else {
-      setBrands([]);
-    }
-  }, [form.device_type]);
-
   const fetchDeviceTypes = async () => {
     try {
-      const response = await axios.get('http://localhost:5000/api/assets/device-types');
+      const response = await axios.get(`${API_URL}/api/assets/device-types`);
       setDeviceTypes(response.data);
     } catch (error) {
       console.error('Error fetching device types:', error);
@@ -89,31 +75,15 @@ const AssetFormModal = ({ asset, onClose, onSubmit }) => {
     }
   };
 
-  const fetchBrandsByType = async (deviceType) => {
-    try {
-      const response = await axios.get(`http://localhost:5000/api/assets/brands/${deviceType}`);
-      const brandsData = response.data || [];
-      setBrands(brandsData);
-    } catch (error) {
-      console.error('Error fetching brands:', error);
-      setBrands([]);
-    }
-  };
-
   const validate = () => {
     const errs = {};
-    if (!form.oracle_number) {
-      errs.oracle_number = 'Oracle Number is required';
-    } else if (!/^[a-zA-Z0-9]+$/.test(form.oracle_number)) {
+    if (form.oracle_number && !/^[a-zA-Z0-9]+$/.test(form.oracle_number)) {
       errs.oracle_number = 'Oracle Number must be alphanumeric';
-    } else if (oracleExists) {
+    } else if (form.oracle_number && oracleExists) {
       errs.oracle_number = 'Oracle Number already exists';
     }
 
-    if (!form.device_type) errs.device_type = 'Device Type is required';
-    if (form.device_type === 'Other' && !customDeviceType) errs.customDeviceType = 'Custom device type is required';
-    if (!form.brand_name && form.device_type !== 'Other') errs.brand_name = 'Brand Name is required';
-    if (form.brand_name === 'Other' && !customBrand) errs.customBrand = 'Custom brand is required';
+    if (!form.device_type) errs.device_type = 'Item Type is required';
 
     if (form.serial_number && !/^[a-zA-Z0-9]+$/.test(form.serial_number)) {
       errs.serial_number = 'Serial Number must be alphanumeric';
@@ -133,10 +103,6 @@ const AssetFormModal = ({ asset, onClose, onSubmit }) => {
       errs.vendor_name = 'Vendor Name must be alphanumeric';
     }
 
-    if (form.tender_no && !/^[a-zA-Z0-9]+$/.test(form.tender_no)) {
-      errs.tender_no = 'Tender No must be alphanumeric';
-    }
-
     return errs;
   };
 
@@ -144,38 +110,6 @@ const AssetFormModal = ({ asset, onClose, onSubmit }) => {
     const { name, value } = e.target;
     setForm(f => ({ ...f, [name]: value }));
 
-    if (name === 'device_type') {
-      setShowCustomDevice(value === 'Other');
-      setShowCustomBrand(false);
-      setCustomBrand('');
-
-      if (value !== 'Other') {
-        setForm(f => ({ ...f, brand_name: '' }));
-        fetchBrandsByType(value);
-      } else {
-        setBrands([]);
-        setForm(f => ({ ...f, brand_name: 'Other' }));
-        setShowCustomBrand(true);
-      }
-    }
-
-    if (name === 'brand_name') {
-      setShowCustomBrand(value === 'Other');
-      if (value !== 'Other') {
-        setCustomBrand('');
-      }
-    }
-  };
-
-  const addNewBrandToDeviceType = async (deviceType, brandName) => {
-    try {
-      await axios.post('http://localhost:5000/api/assets/add-brand', {
-        device_type: deviceType,
-        brand_name: brandName
-      });
-    } catch (error) {
-      console.error('Error adding new brand:', error);
-    }
   };
 
   const handleSubmit = async e => {
@@ -186,17 +120,9 @@ const AssetFormModal = ({ asset, onClose, onSubmit }) => {
 
     setSubmitting(true);
     
-    const finalDeviceType = form.device_type === 'Other' ? customDeviceType : form.device_type;
-    const finalBrand = form.brand_name === 'Other' ? customBrand : form.brand_name;
-
-    if (form.brand_name === 'Other' && customBrand) {
-      await addNewBrandToDeviceType(finalDeviceType, finalBrand);
-    }
-
     const submitData = {
       oracle_number: form.oracle_number,
-      device_type: finalDeviceType,
-      brand_name: finalBrand,
+      device_type: form.device_type,
       model_name: form.model_name,
       serial_number: form.serial_number,
       unit_price: form.unit_price,
@@ -263,7 +189,7 @@ const AssetFormModal = ({ asset, onClose, onSubmit }) => {
             {/* Oracle Number */}
             <div className="space-y-2">
               <label className="block text-sm font-medium text-gray-700">
-                Oracle Asset Number <span className="text-red-500">*</span>
+                Oracle Asset Number
               </label>
               <div className="relative">
                 <input 
@@ -273,7 +199,6 @@ const AssetFormModal = ({ asset, onClose, onSubmit }) => {
                   onChange={handleChange} 
                   placeholder="Enter Oracle asset number"
                   className={getInputClasses('oracle_number')}
-                  required 
                 />
                 {form.oracle_number && (
                   <div className="absolute inset-y-0 right-0 pr-3 flex items-center">
@@ -293,10 +218,29 @@ const AssetFormModal = ({ asset, onClose, onSubmit }) => {
               )}
             </div>
 
-            {/* Device Type */}
+            {/* Reference Type */}
+            <div className="space-y-2">
+              <label className="block text-sm font-medium text-gray-700">Reference Type</label>
+              <input
+                type="text"
+                name="tender_no"
+                value={form.tender_no}
+                onChange={handleChange}
+                placeholder="Enter reference type"
+                className={getInputClasses('tender_no')}
+              />
+              {errors.tender_no && (
+                <p className="text-sm text-red-600 flex items-center">
+                  <FaExclamationTriangle className="mr-1" />
+                  {errors.tender_no}
+                </p>
+              )}
+            </div>
+
+            {/* Item Type */}
             <div className="space-y-2">
               <label className="block text-sm font-medium text-gray-700">
-                Device Type <span className="text-red-500">*</span>
+                Item Type <span className="text-red-500">*</span>
               </label>
               <select 
                 name="device_type" 
@@ -305,9 +249,9 @@ const AssetFormModal = ({ asset, onClose, onSubmit }) => {
                 className={getInputClasses('device_type')}
                 required
               >
-                <option value="">Select Device Type</option>
+                <option value="">Select Item Type</option>
                 {deviceTypes.map(type => (
-                  <option key={type} value={type}>{type}</option>
+                  <option key={type} value={type}>{type === 'Other' ? 'Others' : type}</option>
                 ))}
               </select>
               {errors.device_type && (
@@ -317,75 +261,6 @@ const AssetFormModal = ({ asset, onClose, onSubmit }) => {
                 </p>
               )}
             </div>
-
-            {/* Custom Device Type */}
-            {showCustomDevice && (
-              <div className="space-y-2">
-                <label className="block text-sm font-medium text-gray-700">
-                  Custom Device Type <span className="text-red-500">*</span>
-                </label>
-                <input 
-                  name="customDeviceType" 
-                  value={customDeviceType} 
-                  onChange={(e) => setCustomDeviceType(e.target.value)} 
-                  placeholder="Enter custom device type"
-                  className={getInputClasses('customDeviceType')}
-                  required 
-                />
-                {errors.customDeviceType && (
-                  <p className="text-sm text-red-600 flex items-center">
-                    <FaExclamationTriangle className="mr-1" />
-                    {errors.customDeviceType}
-                  </p>
-                )}
-              </div>
-            )}
-
-            {/* Brand Name */}
-            <div className="space-y-2">
-              <label className="block text-sm font-medium text-gray-700">Brand Name</label>
-              <select 
-                name="brand_name" 
-                value={form.brand_name} 
-                onChange={handleChange}
-                disabled={!form.device_type || form.device_type === 'Other'}
-                className={`${getInputClasses('brand_name')} ${(!form.device_type || form.device_type === 'Other') ? 'bg-gray-100 cursor-not-allowed' : ''}`}
-              >
-                <option value="">Select Brand</option>
-                {brands.map(brand => (
-                  <option key={brand} value={brand}>{brand}</option>
-                ))}
-                {form.device_type && form.device_type !== 'Other' && (
-                  <option value="Other">Other</option>
-                )}
-              </select>
-              {errors.brand_name && (
-                <p className="text-sm text-red-600 flex items-center">
-                  <FaExclamationTriangle className="mr-1" />
-                  {errors.brand_name}
-                </p>
-              )}
-            </div>
-
-            {/* Custom Brand */}
-            {showCustomBrand && (
-              <div className="space-y-2">
-                <label className="block text-sm font-medium text-gray-700">Custom Brand</label>
-                <input 
-                  name="customBrand" 
-                  value={customBrand} 
-                  onChange={(e) => setCustomBrand(e.target.value)} 
-                  placeholder="Enter custom brand"
-                  className={getInputClasses('customBrand')}
-                />
-                {errors.customBrand && (
-                  <p className="text-sm text-red-600 flex items-center">
-                    <FaExclamationTriangle className="mr-1" />
-                    {errors.customBrand}
-                  </p>
-                )}
-              </div>
-            )}
 
             {/* Model and Serial Row */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -496,24 +371,6 @@ const AssetFormModal = ({ asset, onClose, onSubmit }) => {
                   </p>
                 )}
               </div>
-            </div>
-
-            {/* Tender Number */}
-            <div className="space-y-2">
-              <label className="block text-sm font-medium text-gray-700">Tender No</label>
-              <input
-                name="tender_no"
-                value={form.tender_no}
-                onChange={handleChange}
-                placeholder="Enter tender number"
-                className={getInputClasses('tender_no')}
-              />
-              {errors.tender_no && (
-                <p className="text-sm text-red-600 flex items-center">
-                  <FaExclamationTriangle className="mr-1" />
-                  {errors.tender_no}
-                </p>
-              )}
             </div>
 
             {/* Notes */}

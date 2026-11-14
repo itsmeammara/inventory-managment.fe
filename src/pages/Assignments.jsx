@@ -5,6 +5,7 @@ import ViewAllAssignmentsModal from '../components/Assignments/ViewAllAssignment
 import DepartmentDropdown from '../components/Assignments/DepartmentDropdown';
 import DesignationDropdown from '../components/Assignments/DesignationDropdown';
 import VoucherPreviewModal from '../components/VoucherPreviewModal';
+import { API_URL } from '../config';
 import { 
   FaUserCheck, 
    
@@ -18,7 +19,6 @@ import {
   FaTimes
 } from 'react-icons/fa';
 
-const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000';
 
 const Assignments = () => {
   const navigate = useNavigate();

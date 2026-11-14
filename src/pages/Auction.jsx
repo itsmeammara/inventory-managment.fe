@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { API_URL } from '../config';
 import { useLocation } from 'react-router-dom';
 import { FaSearch, FaDownload, FaTimes, FaCalendarAlt, FaGavel, FaCheckCircle, FaExclamationTriangle } from 'react-icons/fa';
 
@@ -19,6 +20,10 @@ const Auction = () => {
   const [loadingAuctions, setLoadingAuctions] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [loadingAsset, setLoadingAsset] = useState(false);
+  const [underRepairOracleNumbers, setUnderRepairOracleNumbers] = useState([]);
+  const [auctionedOracleNumbers, setAuctionedOracleNumbers] = useState([]);
+  const [repairMessage, setRepairMessage] = useState('');
+  const [isUnderRepair, setIsUnderRepair] = useState(false);
 
   // New state variables for search and date filter
   const [searchTerm, setSearchTerm] = useState('');
@@ -27,7 +32,7 @@ const Auction = () => {
   const fetchAuctions = async () => {
     setLoadingAuctions(true);
     try {
-      const response = await fetch('http://localhost:5000/api/auctions');
+  const response = await fetch(`${API_URL}/api/auctions`);
       if (response.ok) {
         const data = await response.json();
         setAuctions(data);
@@ -48,6 +53,37 @@ const Auction = () => {
   }, []);
 
   useEffect(() => {
+    // Fetch under repair oracle numbers
+    const fetchUnderRepairOracleNumbers = async () => {
+      try {
+  const response = await fetch(`${API_URL}/api/repairs`);
+        if (response.ok) {
+          const data = await response.json();
+          const oracleNumbers = data.map(repair => repair.oracle_number);
+          setUnderRepairOracleNumbers(oracleNumbers);
+        }
+      } catch (error) {
+        console.error('Error fetching under repair oracle numbers:', error);
+      }
+    };
+    fetchUnderRepairOracleNumbers();
+
+    // Fetch auctioned oracle numbers
+    const fetchAuctionedOracleNumbers = async () => {
+      try {
+  const response = await fetch(`${API_URL}/api/auctions/auctioned/oracle-numbers`);
+        if (response.ok) {
+          const data = await response.json();
+          setAuctionedOracleNumbers(data.oracle_numbers || []);
+        }
+      } catch (error) {
+        console.error('Error fetching auctioned oracle numbers:', error);
+      }
+    };
+    fetchAuctionedOracleNumbers();
+  }, []);
+
+  useEffect(() => {
     // Check if we should open the modal from navigation state
     if (location.state && location.state.openViewAllModal) {
       setShowModal(true);
@@ -58,10 +94,39 @@ const Auction = () => {
     const oracleNumber = e.target.value;
     setFormData(prev => ({ ...prev, oracleNumber }));
 
+    if (auctionedOracleNumbers.includes(oracleNumber)) {
+      setRepairMessage('This asset has already been auctioned and cannot be sent for auction.');
+      setFormData(prev => ({
+        ...prev,
+        assetType: '',
+        brandName: '',
+        modelName: '',
+        serialNumber: ''
+      }));
+      return;
+    }
+
     if (oracleNumber.trim()) {
+      // Check if oracle number is under repair
+      const isUnderRepair = underRepairOracleNumbers.includes(oracleNumber);
+      setIsUnderRepair(isUnderRepair);
+      if (isUnderRepair) {
+        setRepairMessage('This asset is currently under repair and cannot be sent for auction.');
+        setFormData(prev => ({
+          ...prev,
+          assetType: '',
+          brandName: '',
+          modelName: '',
+          serialNumber: ''
+        }));
+        return;
+      } else {
+        setRepairMessage('');
+      }
+
       setLoadingAsset(true);
       try {
-        const response = await fetch(`http://localhost:5000/api/assets/oracle/${oracleNumber}`);
+  const response = await fetch(`${API_URL}/api/assets/oracle/${oracleNumber}`);
         if (response.ok) {
           const data = await response.json();
           setFormData(prev => ({
@@ -100,6 +165,8 @@ const Auction = () => {
         modelName: '',
         serialNumber: ''
       }));
+      setRepairMessage('');
+      setIsUnderRepair(false);
     }
   };
 
@@ -169,7 +236,7 @@ const Auction = () => {
     setMessageType('');
 
     try {
-      const response = await fetch('http://localhost:5000/api/auctions', {
+  const response = await fetch(`${API_URL}/api/auctions`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
@@ -252,6 +319,12 @@ const Auction = () => {
                     <div className="flex items-center mt-2">
                       <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-blue-600"></div>
                       <span className="ml-2 text-sm text-blue-600">Loading asset details...</span>
+                    </div>
+                  )}
+                  {repairMessage && (
+                    <div className="flex items-center mt-2">
+                      <FaExclamationTriangle className="h-4 w-4 text-red-600" />
+                      <span className="ml-2 text-sm text-red-600">{repairMessage}</span>
                     </div>
                   )}
                 </div>
@@ -352,9 +425,9 @@ const Auction = () => {
                   </div>
                 </div>
 
-                <button 
-                  type="submit" 
-                  disabled={loading}
+                <button
+                  type="submit"
+                  disabled={loading || isUnderRepair || auctionedOracleNumbers.includes(formData.oracleNumber)}
                   className="w-full px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
                 >
                   {loading ? (
@@ -362,6 +435,10 @@ const Auction = () => {
                       <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
                       Saving...
                     </div>
+                  ) : isUnderRepair ? (
+                    'Cannot Submit - Asset Under Repair'
+                  ) : auctionedOracleNumbers.includes(formData.oracleNumber) ? (
+                    'Cannot Submit - Asset Already Auctioned'
                   ) : (
                     'Submit Auction'
                   )}

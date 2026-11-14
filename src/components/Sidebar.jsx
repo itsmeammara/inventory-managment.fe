@@ -1,13 +1,14 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { 
-  FaHome, 
-  FaBox, 
-  FaUserCheck, 
-  FaTools, 
-  FaUndo, 
-  FaGavel, 
+import {
+  FaHome,
+  FaBox,
+  FaUserCheck,
+  FaTools,
+  FaUndo,
+  FaGavel,
   FaChartBar,
+  FaUser,
   FaChevronLeft,
   FaChevronRight
 } from 'react-icons/fa';
@@ -20,6 +21,7 @@ const navItems = [
   { name: 'Return', path: '/return', icon: FaUndo },
   { name: 'Auction', path: '/auction', icon: FaGavel },
   { name: 'Reports', path: '/reports', icon: FaChartBar },
+  { name: 'Admin Profile', path: '/admin-profile', icon: FaUser },
 ];
 
 const Sidebar = ({ isOpen, onToggle }) => {
@@ -34,7 +36,7 @@ const Sidebar = ({ isOpen, onToggle }) => {
       )}
 
       {/* Sidebar */}
-      <div className={`fixed left-0 top-0 h-full bg-gradient-to-b from-slate-900 via-slate-800 to-slate-900 text-white shadow-2xl z-50 transition-all duration-300 ease-in-out ${
+      <div className={`app-sidebar fixed left-0 top-0 h-full bg-gradient-to-b from-slate-900 via-slate-800 to-slate-900 text-white shadow-2xl z-50 transition-all duration-300 ease-in-out ${
         isOpen ? 'w-64' : 'w-20'
       }`}>
         

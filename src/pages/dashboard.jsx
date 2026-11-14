@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import jsPDF from "jspdf";
@@ -7,8 +7,8 @@ import { Pie } from 'react-chartjs-2';
 import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js';
 import RecentActivities from '../components/Dashboard/RecentActivities';
 import ViewAllAssignmentsModal from '../components/Assignments/ViewAllAssignmentsModal';
-import AllAssetsModal from '../components/Assets/AllAssetsModal';
 import { FaDatabase, FaBox, FaUser, FaWrench, FaExclamationTriangle, FaShoppingCart, FaGavel, FaTimes, FaDownload, FaFilter } from 'react-icons/fa';
+import { API_URL } from '../config';
 
 ChartJS.register(ArcElement, Tooltip, Legend);
 
@@ -22,50 +22,48 @@ function Dashboard() {
   const [loadingAssets, setLoadingAssets] = useState(false);
   const [filterType, setFilterType] = useState("");
   const [assignmentsModalOpen, setAssignmentsModalOpen] = useState(false);
-  const [showAllAssetsModal, setShowAllAssetsModal] = useState(false);
-  const [isStockOnlyModal, setIsStockOnlyModal] = useState(false);
+  const [vendorGroups, setVendorGroups] = useState([]);
+  const [expandedVendors, setExpandedVendors] = useState({});
 
   const fetchDashboardStats = () => {
-    axios.get("http://localhost:5000/api/dashboard")
+    axios.get(`${API_URL}/api/workbook-inventory/summary`)
       .then(res => {
-        setStats(res.data);
+        const statusCounts = res.data.status_counts || {};
+        const writeOff = (statusCounts['Need to be Write Off'] || 0) + (statusCounts['Write off'] || 0);
+        const mappedStats = {
+          ...res.data,
+          status_counts: statusCounts,
+          vendors: res.data.vendors || [],
+          assigned: statusCounts['In Use'] || 0,
+          stock_count: statusCounts.Stock || 0,
+          under_repair: statusCounts['Recovery Pending'] || 0,
+          buyback_count: statusCounts.Buyback || 0,
+          auctioned: statusCounts.Auctioned || 0,
+          damaged: writeOff,
+          write_off: writeOff,
+          need_to_be_auction: statusCounts['Need to be Auction'] || 0,
+        };
+        setStats(mappedStats);
+        setVendorGroups(res.data.vendors || []);
       })
       .catch(err => {
         console.error("Failed to fetch dashboard data", err);
       });
   };
 
-  const fetchAssignedCount = () => {
-    axios.get("http://localhost:5000/api/assignments/count")
-      .then(res => {
-        setStats(prev => {
-          if (!prev) return null;
-          if (prev.assigned !== res.data.assigned_count) {
-            return {...prev, assigned: res.data.assigned_count};
-          }
-          return prev;
-        });
-      })
-      .catch(err => {
-        console.error("Failed to fetch assigned count", err);
-      });
-  };
-
-  const handleViewStockOnlyAssets = (stockOnly = false) => {
-    setIsStockOnlyModal(stockOnly);
-    setShowAllAssetsModal(true);
+  const openWorkbookStatus = status => {
+    navigate('/assets', { state: { workbookStatus: status } });
   };
 
   useEffect(() => {
     fetchDashboardStats();
-    fetchAssignedCount();
   }, []);
 
   useEffect(() => {
     if (modalOpen && selectedStatus !== null) {
       setLoadingAssets(true);
       if (selectedStatus === 'assigned' || selectedStatus === 'unassigned' || selectedStatus === 'new') {
-        axios.get('http://localhost:5000/api/assets')
+        axios.get(`${API_URL}/api/assets`)
           .then(res => {
             setAssets(res.data);
             setLoadingAssets(false);
@@ -75,7 +73,7 @@ function Dashboard() {
             setLoadingAssets(false);
           });
       } else if (selectedStatus === 'stock') {
-        axios.get('http://localhost:5000/api/assets?stock=true')
+        axios.get(`${API_URL}/api/assets?stock=true`)
           .then(res => {
             setAssets(res.data);
             setLoadingAssets(false);
@@ -85,7 +83,7 @@ function Dashboard() {
             setLoadingAssets(false);
           });
       } else {
-        axios.get(`http://localhost:5000/api/assets?status=${encodeURIComponent(selectedStatus)}`)
+        axios.get(`${API_URL}/api/assets?status=${encodeURIComponent(selectedStatus)}`)
           .then(res => {
             setAssets(res.data);
             setLoadingAssets(false);
@@ -153,25 +151,27 @@ function Dashboard() {
   const chartData = useMemo(() => {
     if (!stats) return null;
     return {
-      labels: ['Stock', 'Assigned', 'Under Repair', 'Damaged', 'Buyback', 'Auction'],
+      labels: ['In Use', 'Stock', 'Recovery Pending', 'Buyback', 'Need to be Auction', 'Auctioned', 'Write off'],
       datasets: [
         {
-          data: [stats.stock_count, stats.assigned, stats.under_repair, stats.damaged, stats.buyback_count, stats.auctioned],
+          data: [stats.assigned, stats.stock_count, stats.under_repair, stats.buyback_count, stats.need_to_be_auction, stats.auctioned, stats.write_off],
           backgroundColor: [
-            '#1e3a8a', // blue-800
-            '#059669', // emerald-600
-            '#d97706', // amber-600
-            '#dc2626', // red-600
-            '#0891b2', // cyan-600
-            '#7c3aed', // violet-600
+            '#0f5b42',
+            '#b2cf50',
+            '#278c83',
+            '#d49a4f',
+            '#527b82',
+            '#e98232',
+            '#bd594a',
           ],
           borderColor: [
-            '#1e40af', // blue-700
-            '#047857', // emerald-700
-            '#b45309', // amber-700
-            '#b91c1c', // red-700
-            '#0e7490', // cyan-700
-            '#6d28d9', // violet-700
+            '#0a3e31',
+            '#829d32',
+            '#1a6d66',
+            '#ad7432',
+            '#385f66',
+            '#bd6828',
+            '#984135',
           ],
           borderWidth: 2,
           hoverBorderWidth: 3,
@@ -244,7 +244,16 @@ function Dashboard() {
   };
 
   return (
-    <div className="bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-100 min-h-screen p-4 lg:p-6">
+    <div className="dashboard-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-100 min-h-screen p-4 lg:p-6">
+      <div className="dashboard-intro">
+        <div>
+          <span className="dashboard-kicker">NEPRA · ASSET CONTROL</span>
+          <h2>Inventory overview</h2>
+          <p>A current view of your equipment and operations.</p>
+        </div>
+        <img className="dashboard-brand-watermark" src="/nepra_logo.png" alt="" aria-hidden="true" />
+        <div className="dashboard-live"><span></span> System live</div>
+      </div>
       {/* Header Section */}
       {/* <div className="mb-8">
         <div className="flex items-center justify-between">
@@ -261,10 +270,10 @@ function Dashboard() {
 
       {/* Stats Cards */}
       {stats ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-4 lg:gap-6 mb-8">
+        <div className="dashboard-stat-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-4 lg:gap-6 mb-8">
           {/* Total Assets */}
-          <div className="bg-white rounded-2xl p-6 shadow-lg hover:shadow-xl cursor-pointer flex flex-col items-center transition-all duration-300 hover:-translate-y-1 border border-gray-100 group" 
-               onClick={() => navigate('/assets', { state: { showAllAssets: true } })}>
+          <div className="dashboard-stat bg-white rounded-2xl p-6 shadow-lg hover:shadow-xl cursor-pointer flex flex-col items-center transition-all duration-300 hover:-translate-y-1 border border-gray-100 group" 
+              onClick={() => navigate('/assets')}>
             <div className="w-16 h-16 rounded-2xl flex items-center justify-center mb-4 bg-gradient-to-br from-blue-500 to-blue-700 text-white group-hover:scale-110 transition-transform duration-300 shadow-lg">
               <FaDatabase className="text-xl" />
             </div>
@@ -273,8 +282,8 @@ function Dashboard() {
           </div>
 
           {/* Stock */}
-          <div className="bg-white rounded-2xl p-6 shadow-lg hover:shadow-xl cursor-pointer flex flex-col items-center transition-all duration-300 hover:-translate-y-1 border border-gray-100 group" 
-               onClick={() => handleViewStockOnlyAssets(true)}>
+          <div className="dashboard-stat bg-white rounded-2xl p-6 shadow-lg hover:shadow-xl cursor-pointer flex flex-col items-center transition-all duration-300 hover:-translate-y-1 border border-gray-100 group" 
+               onClick={() => openWorkbookStatus('Stock')}>
             <div className="w-16 h-16 rounded-2xl flex items-center justify-center mb-4 bg-gradient-to-br from-indigo-500 to-indigo-700 text-white group-hover:scale-110 transition-transform duration-300 shadow-lg">
               <FaBox className="text-xl" />
             </div>
@@ -283,8 +292,8 @@ function Dashboard() {
           </div>
 
           {/* Assigned */}
-          <div className="bg-white rounded-2xl p-6 shadow-lg hover:shadow-xl cursor-pointer flex flex-col items-center transition-all duration-300 hover:-translate-y-1 border border-gray-100 group" 
-               onClick={() => navigate('/assignments', { state: { showAllAssignments: true } })}>
+          <div className="dashboard-stat bg-white rounded-2xl p-6 shadow-lg hover:shadow-xl cursor-pointer flex flex-col items-center transition-all duration-300 hover:-translate-y-1 border border-gray-100 group" 
+               onClick={() => openWorkbookStatus('In Use')}>
             <div className="w-16 h-16 rounded-2xl flex items-center justify-center mb-4 bg-gradient-to-br from-emerald-500 to-emerald-700 text-white group-hover:scale-110 transition-transform duration-300 shadow-lg">
               <FaUser className="text-xl" />
             </div>
@@ -293,8 +302,8 @@ function Dashboard() {
           </div>
 
           {/* Under Repair */}
-          <div className="bg-white rounded-2xl p-6 shadow-lg hover:shadow-xl cursor-pointer flex flex-col items-center transition-all duration-300 hover:-translate-y-1 border border-gray-100 group" 
-               onClick={() => window.location.href = '/repair?status=in-progress'}>
+          <div className="dashboard-stat bg-white rounded-2xl p-6 shadow-lg hover:shadow-xl cursor-pointer flex flex-col items-center transition-all duration-300 hover:-translate-y-1 border border-gray-100 group" 
+               onClick={() => openWorkbookStatus('Recovery Pending')}>
             <div className="w-16 h-16 rounded-2xl flex items-center justify-center mb-4 bg-gradient-to-br from-amber-500 to-amber-700 text-white group-hover:scale-110 transition-transform duration-300 shadow-lg">
               <FaWrench className="text-xl" />
             </div>
@@ -303,8 +312,8 @@ function Dashboard() {
           </div>
 
           {/* Damaged */}
-          <div className="bg-white rounded-2xl p-6 shadow-lg hover:shadow-xl cursor-pointer flex flex-col items-center transition-all duration-300 hover:-translate-y-1 border border-gray-100 group" 
-               onClick={() => navigate('/return', { state: { openDamagedModal: true } })}>
+          <div className="dashboard-stat bg-white rounded-2xl p-6 shadow-lg hover:shadow-xl cursor-pointer flex flex-col items-center transition-all duration-300 hover:-translate-y-1 border border-gray-100 group" 
+               onClick={() => openWorkbookStatus('Need to be Write Off')}>
             <div className="w-16 h-16 rounded-2xl flex items-center justify-center mb-4 bg-gradient-to-br from-red-500 to-red-700 text-white group-hover:scale-110 transition-transform duration-300 shadow-lg">
               <FaExclamationTriangle className="text-xl" />
             </div>
@@ -313,8 +322,8 @@ function Dashboard() {
           </div>
 
           {/* Buyback */}
-          <div className="bg-white rounded-2xl p-6 shadow-lg hover:shadow-xl cursor-pointer flex flex-col items-center transition-all duration-300 hover:-translate-y-1 border border-gray-100 group" 
-               onClick={() => navigate('/return', { state: { openBuybackModal: true } })}>
+          <div className="dashboard-stat bg-white rounded-2xl p-6 shadow-lg hover:shadow-xl cursor-pointer flex flex-col items-center transition-all duration-300 hover:-translate-y-1 border border-gray-100 group" 
+               onClick={() => openWorkbookStatus('Buyback')}>
             <div className="w-16 h-16 rounded-2xl flex items-center justify-center mb-4 bg-gradient-to-br from-cyan-500 to-cyan-700 text-white group-hover:scale-110 transition-transform duration-300 shadow-lg">
               <FaShoppingCart className="text-xl" />
             </div>
@@ -323,13 +332,21 @@ function Dashboard() {
           </div>
 
           {/* Auction */}
-          <div className="bg-white rounded-2xl p-6 shadow-lg hover:shadow-xl cursor-pointer flex flex-col items-center transition-all duration-300 hover:-translate-y-1 border border-gray-100 group" 
-               onClick={() => navigate('/auction', { state: { openViewAllModal: true } })}>
+          <div className="dashboard-stat bg-white rounded-2xl p-6 shadow-lg hover:shadow-xl cursor-pointer flex flex-col items-center transition-all duration-300 hover:-translate-y-1 border border-gray-100 group" 
+               onClick={() => openWorkbookStatus('Auctioned')}>
             <div className="w-16 h-16 rounded-2xl flex items-center justify-center mb-4 bg-gradient-to-br from-violet-500 to-violet-700 text-white group-hover:scale-110 transition-transform duration-300 shadow-lg">
               <FaGavel className="text-xl" />
             </div>
             <h3 className="text-sm font-semibold text-gray-600 mb-2 text-center">Auction</h3>
             <p className="text-3xl font-bold text-violet-900">{stats.auctioned}</p>
+          </div>
+
+          <div className="dashboard-stat bg-white rounded-2xl p-6 shadow-lg hover:shadow-xl cursor-pointer flex flex-col items-center transition-all duration-300 hover:-translate-y-1 border border-gray-100 group" onClick={() => openWorkbookStatus('Need to be Auction')}>
+            <div className="w-16 h-16 rounded-2xl flex items-center justify-center mb-4 bg-gradient-to-br from-orange-500 to-orange-700 text-white group-hover:scale-110 transition-transform duration-300 shadow-lg">
+              <FaGavel className="text-xl" />
+            </div>
+            <h3 className="text-sm font-semibold text-gray-600 mb-2 text-center">Need to be Auction</h3>
+            <p className="text-3xl font-bold text-orange-900">{stats.need_to_be_auction}</p>
           </div>
         </div>
       ) : (
@@ -344,7 +361,7 @@ function Dashboard() {
       {/* Charts and Activities Section */}
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-8 mb-8">
         {/* Inventory Chart */}
-        <div className="bg-white rounded-2xl p-8 shadow-lg border border-gray-100">
+        <div className="dashboard-panel bg-white rounded-2xl p-8 shadow-lg border border-gray-100">
           <div className="flex items-center justify-between mb-8">
             <h3 className="text-2xl font-bold text-gray-900">Inventory Overview</h3>
             <div className="text-sm text-gray-500">Asset Distribution</div>
@@ -361,10 +378,73 @@ function Dashboard() {
         </div>
 
         {/* Recent Activities */}
-        <div className="h-full">
+        <div className="dashboard-activities h-full">
           <RecentActivities />
         </div>
       </div>
+
+      <section className="dashboard-panel rounded-2xl border border-gray-100 bg-white p-6 shadow-lg">
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h3 className="text-xl font-bold text-gray-900">Vendor Inventory</h3>
+            <p className="mt-1 text-sm text-gray-500">Workbook purchase details grouped by vendor</p>
+          </div>
+          <span className="text-sm text-gray-600">{vendorGroups.length} vendors</span>
+        </div>
+        <div className="max-h-[32rem] overflow-auto rounded-lg border border-gray-200">
+          <table className="min-w-full divide-y divide-gray-200 text-sm">
+            <thead className="sticky top-0 bg-gray-50 text-left text-xs font-bold uppercase text-gray-600">
+              <tr>
+                <th className="px-4 py-3">Vendor</th>
+                <th className="px-4 py-3 text-right">Assets</th>
+                <th className="px-4 py-3 text-right">Invoice Total</th>
+                <th className="px-4 py-3">Details</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {vendorGroups.map(group => (
+                <React.Fragment key={group.vendor}>
+                  <tr className="hover:bg-gray-50">
+                    <td className="px-4 py-3 font-medium text-gray-900">{group.vendor}</td>
+                    <td className="px-4 py-3 text-right text-gray-700">{group.asset_count}</td>
+                    <td className="px-4 py-3 text-right font-medium text-gray-800">Rs {Number(group.invoice_total || 0).toLocaleString()}</td>
+                    <td className="px-4 py-3">
+                      <button type="button" className="font-medium text-emerald-700 hover:text-emerald-900" onClick={() => setExpandedVendors(current => ({ ...current, [group.vendor]: !current[group.vendor] }))}>
+                        {expandedVendors[group.vendor] ? 'Hide assets' : 'View assets'}
+                      </button>
+                    </td>
+                  </tr>
+                  {expandedVendors[group.vendor] && (
+                    <tr>
+                      <td colSpan="4" className="bg-gray-50 px-4 py-3">
+                        <div className="overflow-auto">
+                          <table className="min-w-full text-xs">
+                            <thead className="text-left uppercase text-gray-500">
+                              <tr><th className="px-2 py-2">Asset #</th><th className="px-2 py-2">Type / Model</th><th className="px-2 py-2">Serial</th><th className="px-2 py-2">Purchase Through</th><th className="px-2 py-2">Asset Tag</th><th className="px-2 py-2 text-right">Invoice Price</th></tr>
+                            </thead>
+                            <tbody className="divide-y divide-gray-200">
+                              {group.items.map((item, index) => (
+                                <tr key={`${item.asset_number}-${index}`}>
+                                  <td className="px-2 py-2 text-gray-700">{item.asset_number || '-'}</td>
+                                  <td className="px-2 py-2 text-gray-700">{[item.item_type, item.model].filter(Boolean).join(' / ') || '-'}</td>
+                                  <td className="px-2 py-2 text-gray-700">{item.serial_number || '-'}</td>
+                                  <td className="px-2 py-2 text-gray-700">{item.purchase_through || '-'}</td>
+                                  <td className="px-2 py-2 text-gray-700">{item.asset_tag || '-'}</td>
+                                  <td className="px-2 py-2 text-right text-gray-700">{item.invoice_price ? `Rs ${Number(item.invoice_price).toLocaleString()}` : '-'}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+                </React.Fragment>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
 
       {/* Modal for Asset Details */}
       {modalOpen && (
@@ -470,13 +550,6 @@ function Dashboard() {
         isOpen={assignmentsModalOpen} 
         onClose={() => setAssignmentsModalOpen(false)} 
       />
-
-      {showAllAssetsModal && (
-        <AllAssetsModal 
-          onClose={() => setShowAllAssetsModal(false)}
-          stockOnly={isStockOnlyModal}
-        />
-      )}
     </div>
   );
 }

@@ -1,8 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import { FaChevronDown, FaSearch, FaPlus, FaTimes, FaCheck, FaUser } from 'react-icons/fa';
-
-const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000';
+import { API_URL } from '../../config';
 
 const DesignationDropdown = ({ value, onChange, placeholder = "Select Designation" }) => {
   const [designations, setDesignations] = useState([]);

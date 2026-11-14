@@ -34,19 +34,37 @@ export const formatWarrantyExpiry = (warrantyString) => {
   if (!warrantyString || warrantyString === '' || warrantyString === null || warrantyString === undefined) {
     return 'No Expiry';
   }
-  
+
   // Handle year format (e.g., "3 year", "5 years")
   const yearMatch = warrantyString.toString().match(/^(\d+(?:\.\d+)?)\s*(?:year|years)$/i);
   if (yearMatch) {
     return `${yearMatch[1]} year${parseFloat(yearMatch[1]) !== 1 ? 's' : ''}`;
   }
-  
+
   // Handle date format (MM/DD/YYYY or other date formats)
   const date = new Date(warrantyString);
   if (!isNaN(date.getTime())) {
-    return date.toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' });
+    const now = new Date();
+    const diffMs = date - now;
+    const diffYears = diffMs / (1000 * 60 * 60 * 24 * 365.25);
+
+    if (diffYears < 0) {
+      return 'Expired';
+    }
+
+    if (diffYears >= 1) {
+      const years = Math.round(diffYears * 10) / 10; // Round to 1 decimal
+      return `${years} year${years !== 1 ? 's' : ''}`;
+    } else {
+      const months = Math.round(diffYears * 12);
+      if (months >= 1) {
+        return `${months} month${months !== 1 ? 's' : ''}`;
+      } else {
+        return 'Less than 1 month';
+      }
+    }
   }
-  
+
   // Return as-is for any other format
   return warrantyString.toString();
 };

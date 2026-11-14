@@ -1,49 +1,81 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import axios from 'axios';
-import AssetTable from '../components/Assets/AssetTable';
+import AssetTable, { ASSET_TABLE_COLUMNS } from '../components/Assets/AssetTable';
 import AssetFormModal from '../components/Assets/AssetFormModal';
-import AllAssetsModal from '../components/Assets/AllAssetsModal';
-import { FaPlus, FaSearch, FaFilter, FaEye, FaSpinner } from 'react-icons/fa';
+import WorkbookInventoryModal from '../components/Assets/WorkbookInventoryModal';
+import { FaPlus, FaSearch, FaSpinner, FaUpload } from 'react-icons/fa';
+import { API_URL } from '../config';
+import { calculateUsefulLifeEnd, calculateYearsAsOfToday, workbookValue } from '../utils/workbookFormula';
 
-const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000';
+const getAssetColumnValue = (asset, key, fallback) => {
+  if (key === 'useful_life_end_date') return calculateUsefulLifeEnd(asset.purchase_date, asset.device_type) || fallback;
+  if (key === 'years_as_of_today') return calculateYearsAsOfToday(asset.purchase_date) || fallback;
+  return fallback;
+};
 
 const Assets = () => {
   const [assets, setAssets] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [showModal, setShowModal] = useState(false);
-  const [showAllAssetsModal, setShowAllAssetsModal] = useState(false);
+  const [showWorkbookImportModal, setShowWorkbookImportModal] = useState(false);
   const [search, setSearch] = useState('');
+  const [columnFilters, setColumnFilters] = useState({});
+  const [oracleNumberFilter, setOracleNumberFilter] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize] = useState(10);
   const [totalAssets, setTotalAssets] = useState(0);
 
   const location = useLocation();
   
-  const fetchAssets = async (showStockAssets = false) => {
+  const fetchWorkbookAssets = async () => {
     setLoading(true);
     setError('');
     try {
-      const params = showStockAssets ? { stock: true } : {};
-      const res = await axios.get(`${API_URL}/api/assets`, { params });
-      setAssets(res.data);
-      setTotalAssets(res.data.length);
-    } catch (err) {
-      setError('Failed to fetch assets.');
-      console.error('Error fetching assets:', err);
+      const response = await axios.get(`${API_URL}/api/workbook-inventory`);
+      const rows = response.data.rows || [];
+      setAssets(rows.map(row => {
+        const data = row.data;
+        const price = Number(String(workbookValue(data, 'Invoice Price') || '').replace(/[^0-9.-]/g, '')) || null;
+        return {
+          id: row.id,
+          oracle_number: String(workbookValue(data, 'S. No.') || row.row_number),
+          workbook_row_number: workbookValue(data, 'S. No.') || row.row_number,
+          device_type: workbookValue(data, 'Item Type'),
+          status: workbookValue(data, 'Item Status'),
+          purchase_through: workbookValue(data, 'Item Purchase Through'),
+          custodian: workbookValue(data, 'Custodian/ User/Floors'),
+          designation: workbookValue(data, 'Designation'),
+          department: workbookValue(data, 'Department'),
+          grade: workbookValue(data, 'Grade'),
+          model_name: workbookValue(data, 'Model'),
+          serial_number: workbookValue(data, 'Serial No.'),
+          purchase_date: workbookValue(data, 'Date of Purchase'),
+          useful_life_end_date: workbookValue(data, 'Date of Completion'),
+          years_as_of_today: workbookValue(data, 'No. of Years'),
+          eligible_for_new_laptop: workbookValue(data, 'Eligible For New Laptop'),
+          consent_new_laptop: workbookValue(data, 'Consent for Purchase of New Laptop'),
+          old_laptop_model: workbookValue(data, 'Old Laptop Model'),
+          consent_old_laptop: workbookValue(data, 'Consent for Purchase of Old Laptop'),
+          asset_tag: workbookValue(data, 'Asset Tag'),
+          unit_price: price,
+          vendor_name: workbookValue(data, 'Vendor'),
+          remarks: workbookValue(data, 'Rmarks'),
+          assigned_to: workbookValue(data, 'Item Status') === 'In Use' ? workbookValue(data, 'Custodian/ User/Floors') : '',
+        };
+      }));
+      setTotalAssets(rows.length);
+    } catch (fetchError) {
+      setError('Failed to fetch the workbook inventory.');
+      console.error('Error fetching workbook inventory:', fetchError);
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
-  // Expose fetchAssets globally for cross-page refreshes
-  window.fetchAssets = fetchAssets;
-
   useEffect(() => {
-    if (location.state && (location.state.showAllAssets || location.state.showStockAssets)) {
-      setShowAllAssetsModal(true);
-    }
-    fetchAssets();
+    fetchWorkbookAssets();
   }, [location.state]);
 
   const handleAdd = () => {
@@ -59,7 +91,32 @@ const Assets = () => {
     setError('');
     try {
       await axios.post(`${API_URL}/api/assets`, data);
-      await fetchAssets();
+      const nextRow = {
+        'S. No.': assets.length + 1,
+        'Item Type': data.device_type,
+        'Item Status': 'Stock',
+        'Item Purchase Through': data.tender_no || '',
+        'Custodian/ User/Floors': '',
+        Designation: '',
+        Department: '',
+        Grade: '',
+        Model: data.model_name || '',
+        'Serial No.': data.serial_number || '',
+        'Date of Purchase': data.purchase_date || '',
+        Todate: new Date().toLocaleDateString(),
+        'Date of Completion /Useful Life. 5 Years For Laptop 7 Years For Desktop': '',
+        'No. of Years as of Today': '',
+        'Eligible For New Laptop': '',
+        'Consent for Purchase of New Laptop (Yes/No)': '',
+        'Old Laptop Model': '',
+        'Consent for Purchase of Old Laptop (Yes/No)': '',
+        'Asset Tag': '',
+        'Invoice Price': data.unit_price || '',
+        Vendor: data.vendor_name || '',
+        Rmarks: data.notes || '',
+      };
+      await axios.post(`${API_URL}/api/workbook-inventory/rows`, { data: nextRow });
+      await fetchWorkbookAssets();
       setShowModal(false);
     } catch (error) {
       console.error('Error saving asset:', error);
@@ -73,36 +130,41 @@ const Assets = () => {
     setLoading(false);
   };
 
-  const sortedAssets = [...assets].sort((a, b) => {
-    const dateA = new Date(a.timestamp);
-    const dateB = new Date(b.timestamp);
-    return dateB - dateA;
-  });
+  const sortedAssets = assets;
 
   const filteredAssets = sortedAssets.filter(asset => {
-    if (!search.trim()) return true;
-    const q = search.trim().toLowerCase();
-    return (
-      (asset.oracle_number && asset.oracle_number.toLowerCase().includes(q)) ||
-      (asset.device_name && asset.device_name.toLowerCase().includes(q)) ||
-      (asset.device_type && asset.device_type.toLowerCase().includes(q)) ||
-      (asset.serial_number && asset.serial_number.toLowerCase().includes(q)) ||
-      (asset.brand_name && asset.brand_name.toLowerCase().includes(q)) ||
-      (asset.model_name && asset.model_name.toLowerCase().includes(q))
+    const term = search.trim().toLowerCase();
+    const matchesSearch = !term || String(asset.oracle_number || '').toLowerCase().includes(term) || ASSET_TABLE_COLUMNS.some(column =>
+      String(getAssetColumnValue(asset, column.key, column.value(asset)) ?? '').toLowerCase().includes(term)
     );
+    const matchesColumnFilters = ASSET_TABLE_COLUMNS.every(column => {
+      const filter = columnFilters[column.key] || '';
+      return !filter || String(getAssetColumnValue(asset, column.key, column.value(asset)) ?? '') === filter;
+    });
+    return matchesSearch && matchesColumnFilters && (!oracleNumberFilter || String(asset.oracle_number || '') === oracleNumberFilter);
   });
 
   const pagedAssets = filteredAssets.slice((page - 1) * pageSize, page * pageSize);
   const totalPages = Math.ceil(filteredAssets.length / pageSize);
 
-  const handleViewAllAssets = (stockOnly = false) => {
-    fetchAssets();
-    setShowAllAssetsModal(true);
-  };
+  useEffect(() => {
+    const requestedStatus = location.state?.workbookStatus;
+    if (requestedStatus) {
+      setColumnFilters(filters => ({ ...filters, status: requestedStatus }));
+      setPage(1);
+    }
+  }, [location.state]);
 
   const handleSearchChange = (e) => {
     setSearch(e.target.value);
     setPage(1); // Reset to first page when searching
+  };
+
+  const handleViewAll = () => {
+    setSearch('');
+    setColumnFilters({});
+    setOracleNumberFilter('');
+    setPage(1);
   };
 
   const handlePageChange = (newPage) => {
@@ -210,7 +272,7 @@ const Assets = () => {
               <div>
                 <p className="text-sm text-gray-600 mb-1">Available</p>
                 <p className="text-2xl font-bold text-green-600">
-                  {assets.filter(a => !a.assigned_to && a.status !== 'damaged').length}
+                  {assets.filter(a => ['Stock', 'In Use'].includes(a.status)).length}
                 </p>
               </div>
               <div className="w-12 h-12 bg-green-100 rounded-xl flex items-center justify-center">
@@ -226,7 +288,7 @@ const Assets = () => {
               <div>
                 <p className="text-sm text-gray-600 mb-1">Assigned</p>
                 <p className="text-2xl font-bold text-blue-600">
-                  {assets.filter(a => a.assigned_to && a.assigned_to !== '').length}
+                  {assets.filter(a => a.status === 'In Use').length}
                 </p>
               </div>
               <div className="w-12 h-12 bg-blue-100 rounded-xl flex items-center justify-center">
@@ -242,7 +304,7 @@ const Assets = () => {
               <div>
                 <p className="text-sm text-gray-600 mb-1">Under Repair</p>
                 <p className="text-2xl font-bold text-yellow-600">
-                  {assets.filter(a => a.status === 'under repair').length}
+                  {assets.filter(a => a.status === 'Recovery Pending').length}
                 </p>
               </div>
               <div className="w-12 h-12 bg-yellow-100 rounded-xl flex items-center justify-center">
@@ -277,20 +339,22 @@ const Assets = () => {
                 </div>
               )}
             </div>
-            {/* <button 
-              onClick={handleViewAllAssets}
-              className="px-4 py-3 bg-gradient-to-r from-gray-600 to-gray-700 text-white rounded-lg hover:from-gray-700 hover:to-gray-800 transition-all duration-200 font-medium flex items-center space-x-2"
-            >
-              <FaEye className="text-sm" />
-              <span>View All</span>
-            </button> */}
-            <button 
-            onClick={handleAdd}
-            className="px-6 py-3 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-xl hover:from-blue-700 hover:to-blue-800 transition-all duration-200 font-medium flex items-center space-x-2 shadow-lg hover:shadow-xl transform hover:-translate-y-0.5"
-          >
-            <FaPlus className="text-sm" />
-            <span>Add Asset</span>
-          </button>
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => setShowWorkbookImportModal(true)}
+                className="px-5 py-3 bg-gradient-to-r from-emerald-600 to-emerald-700 text-white rounded-xl hover:from-emerald-700 hover:to-emerald-800 transition-all duration-200 font-medium flex items-center space-x-2 shadow-lg hover:shadow-xl transform hover:-translate-y-0.5"
+              >
+                <FaUpload className="text-sm" />
+                <span>Import Workbook</span>
+              </button>
+              <button
+                onClick={handleAdd}
+                className="px-6 py-3 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-xl hover:from-blue-700 hover:to-blue-800 transition-all duration-200 font-medium flex items-center space-x-2 shadow-lg hover:shadow-xl transform hover:-translate-y-0.5"
+              >
+                <FaPlus className="text-sm" />
+                <span>Add Asset</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -318,7 +382,23 @@ const Assets = () => {
       )}
 
       {/* Asset Table */}
-      {!loading && <AssetTable assets={pagedAssets} />}
+      {!loading && (
+        <AssetTable
+          assets={pagedAssets}
+          allAssets={assets}
+          onViewAll={handleViewAll}
+          columnFilters={columnFilters}
+          oracleNumberFilter={oracleNumberFilter}
+          onOracleNumberFilterChange={value => {
+            setOracleNumberFilter(value);
+            setPage(1);
+          }}
+          onColumnFilterChange={(key, value) => {
+            setColumnFilters(filters => ({ ...filters, [key]: value }));
+            setPage(1);
+          }}
+        />
+      )}
 
       {/* Pagination */}
       {!loading && renderPagination()}
@@ -331,13 +411,10 @@ const Assets = () => {
         />
       )}
 
-      {showAllAssetsModal && (
-        <AllAssetsModal
-          onClose={() => setShowAllAssetsModal(false)}
-          assets={assets}
-          stockOnly={false}
-        />
+      {showWorkbookImportModal && (
+        <WorkbookInventoryModal onClose={() => setShowWorkbookImportModal(false)} />
       )}
+
     </div>
   );
 };

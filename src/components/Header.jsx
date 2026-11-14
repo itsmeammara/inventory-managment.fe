@@ -1,8 +1,13 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { useLocation } from 'react-router-dom';
-import { 
-  FaBars, 
-  FaCircle
+import { useLocation, useNavigate } from 'react-router-dom';
+import { API_URL } from '../config';
+import ThemeToggle from './ThemeToggle';
+import {
+  FaBars,
+  FaCircle,
+  FaUser,
+  FaSignOutAlt,
+  FaChevronDown
 } from 'react-icons/fa';
 
 const pageTitles = {
@@ -17,11 +22,15 @@ const pageTitles = {
 
 const Header = ({ toggleSidebar, sidebarOpen }) => {
   const location = useLocation();
-  // const navigate = useNavigate();
+  const navigate = useNavigate();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [notificationOpen, setNotificationOpen] = useState(false);
   const dropdownRef = useRef(null);
   const notificationRef = useRef(null);
+
+  // Get user data from localStorage
+  const userData = localStorage.getItem('user');
+  const user = userData ? JSON.parse(userData) : null;
 
   const currentPath = location.pathname.toLowerCase();
   const pageTitle = pageTitles[currentPath] || 'IT Asset Management';
@@ -43,34 +52,31 @@ const Header = ({ toggleSidebar, sidebarOpen }) => {
     };
   }, []);
 
-  // const toggleDropdown = () => {
-  //   setDropdownOpen(!dropdownOpen);
-  //   setNotificationOpen(false);
-  // };
+  const toggleDropdown = () => {
+    setDropdownOpen(!dropdownOpen);
+    setNotificationOpen(false);
+  };
 
-  // const toggleNotifications = () => {
-  //   setNotificationOpen(!notificationOpen);
-  //   setDropdownOpen(false);
-  // };
+  const toggleNotifications = () => {
+    setNotificationOpen(!notificationOpen);
+    setDropdownOpen(false);
+  };
 
-  // const handleMenuClick = (option) => {
-  //   setDropdownOpen(false);
-  //   if (option === 'Logout') {
-  //     // Implement logout logic here
-  //     if (window.confirm('Are you sure you want to logout?')) {
-  //       navigate('/');
-  //     }
-  //   } else if (option === 'Profile') {
-  //     navigate('/profile');
-  //   } else if (option === 'Settings') {
-  //     navigate('/settings');
-  //   }
-  // };
+  const handleMenuClick = (option) => {
+    setDropdownOpen(false);
+    if (option === 'Logout') {
+      localStorage.removeItem('user');
+      navigate('/');
+    } else if (option === 'Profile') {
+      navigate('/admin-profile');
+    }
+  };
 
   return (
-    <header className="bg-white shadow-lg border-b border-gray-200 h-16 flex items-center justify-between px-6 relative z-30">
+    <header className="app-header bg-white shadow-lg border-b border-gray-200 h-16 flex items-center justify-between px-6 relative z-30">
       {/* Left Section */}
       <div className="flex items-center space-x-4">
+        <ThemeToggle />
         {/* Sidebar Toggle */}
         <button
           onClick={toggleSidebar}
@@ -176,73 +182,53 @@ const Header = ({ toggleSidebar, sidebarOpen }) => {
         </div> */}
 
       
-        {/* <div className="relative" ref={dropdownRef}>
+
+        <div className="relative" ref={dropdownRef}>
           <button
             onClick={toggleDropdown}
             className="flex items-center space-x-3 p-2 rounded-lg hover:bg-gray-100 transition-colors duration-200"
           >
-        
-            <div className="w-8 h-8 bg-gradient-to-br from-blue-500 to-blue-700 rounded-full flex items-center justify-center">
-              <span className="text-white text-sm font-semibold">U</span>
+            <div className="w-8 h-8 rounded-full flex items-center justify-center bg-gray-300">
+              {user?.profile_picture ? (
+                <img
+                  src={`${API_URL}${user.profile_picture}`}
+                  alt="Profile"
+                  className="w-full h-full rounded-full object-cover"
+                />
+              ) : (
+                <span className="text-gray-700 text-sm font-semibold">
+                  {(user?.username || user?.full_name || 'U').charAt(0).toUpperCase()}
+                </span>
+              )}
             </div>
-            
-      
+
             <div className="hidden md:block text-left">
-              <p className="text-sm font-medium text-gray-900">Admin User</p>
-              <p className="text-xs text-gray-500">Administrator</p>
+              <p className="text-sm font-medium text-gray-900">{user?.full_name || user?.username || 'User'}</p>
             </div>
-            
+
             <FaChevronDown className={`text-gray-400 text-xs transition-transform duration-200 ${dropdownOpen ? 'rotate-180' : ''}`} />
           </button>
 
-
           {dropdownOpen && (
-            <div className="absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-2xl border border-gray-200 py-2 z-50">
-         
-              <div className="px-4 py-3 border-b border-gray-200">
-                <div className="flex items-center space-x-3">
-                  <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-blue-700 rounded-full flex items-center justify-center">
-                    <span className="text-white font-semibold">U</span>
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium text-gray-900">Admin User</p>
-                    <p className="text-xs text-gray-500">admin@nepra.gov.pk</p>
-                  </div>
-                </div>
-              </div>
+            <div className="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg border border-gray-200 py-1 z-50">
+              <button
+                onClick={() => handleMenuClick('Profile')}
+                className="flex items-center space-x-3 w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors duration-200"
+              >
+                <FaUser className="text-gray-400" />
+                <span>Profile</span>
+              </button>
 
-
-              <div className="py-1">
-                <button
-                  onClick={() => handleMenuClick('Profile')}
-                  className="flex items-center space-x-3 w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors duration-200"
-                >
-                  <FaUser className="text-gray-400" />
-                  <span>Profile Settings</span>
-                </button>
-                
-                <button
-                  onClick={() => handleMenuClick('Settings')}
-                  className="flex items-center space-x-3 w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors duration-200"
-                >
-                  <FaCog className="text-gray-400" />
-                  <span>Preferences</span>
-                </button>
-              </div>
-
- 
-              <div className="border-t border-gray-200 pt-1">
-                <button
-                  onClick={() => handleMenuClick('Logout')}
-                  className="flex items-center space-x-3 w-full px-4 py-2 text-sm text-red-600 hover:bg-red-50 transition-colors duration-200"
-                >
-                  <FaSignOutAlt className="text-red-500" />
-                  <span>Sign Out</span>
-                </button>
-              </div>
+              <button
+                onClick={() => handleMenuClick('Logout')}
+                className="flex items-center space-x-3 w-full px-4 py-2 text-sm text-red-600 hover:bg-red-50 transition-colors duration-200"
+              >
+                <FaSignOutAlt className="text-red-500" />
+                <span>Logout</span>
+              </button>
             </div>
           )}
-        </div> */}
+        </div>
 
         {/* Online Status Indicator */}
         <div className="hidden lg:flex items-center space-x-2 px-3 py-1 bg-green-100 rounded-full">
