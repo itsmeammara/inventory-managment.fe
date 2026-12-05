@@ -24,6 +24,8 @@ const Auction = () => {
   const [auctionedOracleNumbers, setAuctionedOracleNumbers] = useState([]);
   const [repairMessage, setRepairMessage] = useState('');
   const [isUnderRepair, setIsUnderRepair] = useState(false);
+  const [allAssets, setAllAssets] = useState([]);
+  const [showAssetSuggestions, setShowAssetSuggestions] = useState(false);
 
   // New state variables for search and date filter
   const [searchTerm, setSearchTerm] = useState('');
@@ -46,10 +48,23 @@ const Auction = () => {
     }
   };
 
+  const fetchAllAssets = async () => {
+    try {
+      const response = await fetch(`${API_URL}/api/assets`);
+      if (response.ok) {
+        const data = await response.json();
+        setAllAssets(data);
+      }
+    } catch (error) {
+      console.error('Error fetching assets for suggestions:', error);
+    }
+  };
+
   const location = useLocation();
 
   useEffect(() => {
     fetchAuctions();
+    fetchAllAssets();
   }, []);
 
   useEffect(() => {
@@ -126,9 +141,15 @@ const Auction = () => {
 
       setLoadingAsset(true);
       try {
-  const response = await fetch(`${API_URL}/api/assets/oracle/${oracleNumber}`);
+  const response = await fetch(`${API_URL}/api/assets/oracle/${encodeURIComponent(oracleNumber)}`);
         if (response.ok) {
           const data = await response.json();
+          const underRepair = underRepairOracleNumbers.includes(data.oracle_number);
+          setIsUnderRepair(underRepair);
+          setRepairMessage(underRepair
+            ? 'This asset is currently under repair and cannot be sent for auction.'
+            : auctionedOracleNumbers.includes(data.oracle_number)
+              ? 'This asset has already been auctioned and cannot be sent for auction.' : '');
           setFormData(prev => ({
             ...prev,
             assetType: data.asset_type || '',
@@ -137,6 +158,8 @@ const Auction = () => {
             serialNumber: data.serial_number || ''
           }));
         } else {
+          const error = await response.json();
+          setRepairMessage(error.error || 'Asset not found with this identifier.');
           setFormData(prev => ({
             ...prev,
             assetType: '',
@@ -190,8 +213,10 @@ const Auction = () => {
     const search = searchTerm.toLowerCase();
     const matchesSearch =
       auction.oracle_number?.toLowerCase().includes(search) ||
+      auction.asset_tag?.toLowerCase().includes(search) ||
       auction.asset_type?.toLowerCase().includes(search) ||
       auction.model_name?.toLowerCase().includes(search) ||
+      auction.brand_name?.toLowerCase().includes(search) ||
       auction.serial_number?.toLowerCase().includes(search) ||
       auction.price?.toString().includes(search);
 
@@ -202,9 +227,10 @@ const Auction = () => {
 
   // Download CSV helper function
   const downloadCSV = (includeButtons) => {
-    const headers = ['Oracle Asset Number', 'Type', 'Model', 'Brand', 'Serial Number', 'Price (PKR)', 'Auction Date'];
+    const headers = ['Oracle Asset Number', 'Asset Tag', 'Type', 'Model', 'Brand', 'Serial Number', 'Price (PKR)', 'Auction Date'];
     const rows = filteredAuctions.map(auction => [
       auction.oracle_number || '-',
+      auction.asset_tag || '-',
       auction.asset_type || '-',
       auction.model_name || '-',
       auction.brand_name || '-',
@@ -229,8 +255,39 @@ const Auction = () => {
     document.body.removeChild(link);
   };
 
+  const selectAssetIdentifier = (asset) => {
+    const ident = asset.oracle_number && !asset.oracle_number.startsWith('WB-') && !/^AUTO[a-f0-9]{32}$/i.test(asset.oracle_number)
+      ? asset.oracle_number
+      : (asset.asset_tag || asset.serial_number || `ID:${asset.id}`);
+    
+    setShowAssetSuggestions(false);
+    handleOracleNumberChange({ target: { value: ident } });
+  };
+
+  const filteredAssetSuggestions = (() => {
+    const q = (formData.oracleNumber || '').trim().toLowerCase();
+    if (q.length < 2) return [];
+    return (allAssets || [])
+      .filter(a => a.status !== 'auctioned')
+      .filter(a => (
+        (a.oracle_number && a.oracle_number.toLowerCase().includes(q)) ||
+        (a.asset_tag && a.asset_tag.toLowerCase().includes(q)) ||
+        (a.serial_number && a.serial_number.toLowerCase().includes(q)) ||
+        (a.model_name && a.model_name.toLowerCase().includes(q)) ||
+        (a.device_type && a.device_type.toLowerCase().includes(q)) ||
+        (a.status && a.status.toLowerCase().includes(q)) ||
+        String(a.id).includes(q)
+      ));
+  })();
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!formData.oracleNumber || !formData.oracleNumber.trim()) {
+      setMessage('Asset Identifier is required.');
+      setMessageType('error');
+      return;
+    }
+
     setLoading(true);
     setMessage('');
     setMessageType('');
@@ -280,30 +337,37 @@ const Auction = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 p-6">
-      <div className="max-w-7xl mx-auto">
+    <div className="min-h-screen bg-transparent p-4 md:p-6">
+      <div className="max-w-7xl mx-auto space-y-8">
         {/* Header */}
-        <div className="mb-8">
-          <div className="flex items-center mb-4">
-            <FaGavel className="h-8 w-8 text-blue-600 mr-3" />
-            <h1 className="text-3xl font-bold text-gray-900">Auction Management</h1>
+        <div className="flex items-center justify-between flex-wrap gap-4">
+          <div className="flex items-center space-x-3.5">
+            <div className="w-12 h-12 bg-gradient-to-br from-emerald-500 to-teal-600 rounded-2xl flex items-center justify-center shadow-lg shadow-emerald-500/30 text-white">
+              <FaGavel className="text-xl" />
+            </div>
+            <div>
+              <h1 className="text-2xl md:text-3xl font-black text-slate-900 dark:text-white">Auction Management</h1>
+              <p className="text-sm font-medium text-slate-500 dark:text-slate-400">Manage asset auctions and track auction details efficiently</p>
+            </div>
           </div>
-          <p className="text-gray-600">Manage asset auctions and track auction details efficiently</p>
         </div>
 
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
           {/* Form Section */}
           <div className="xl:col-span-1">
-            <div className="bg-white rounded-xl shadow-lg border border-gray-200 p-6">
-              <h2 className="text-xl font-semibold text-gray-900 mb-6 flex items-center">
-                <FaCalendarAlt className="h-5 w-5 text-blue-600 mr-2" />
+            <div className="bg-white dark:bg-slate-900/90 rounded-2xl shadow-xl border border-slate-100 dark:border-slate-800 p-6 md:p-8 relative overflow-hidden">
+              <div className="h-1.5 w-full bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-500 absolute top-0 left-0"></div>
+              <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-6 flex items-center">
+                <div className="w-8 h-8 bg-gradient-to-br from-emerald-500 to-teal-600 rounded-xl flex items-center justify-center text-white shadow-md shadow-emerald-500/30 mr-2.5">
+                  <FaCalendarAlt className="h-4 w-4" />
+                </div>
                 Create Auction
               </h2>
               
               <form onSubmit={handleSubmit} className="space-y-6">
-                <div>
-                  <label htmlFor="oracleNumber" className="block text-sm font-medium text-gray-700 mb-2">
-                    Oracle Number *
+                <div className="relative">
+                  <label htmlFor="oracleNumber" className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
+                    Asset Identifier (Oracle #, Serial #, or Asset Tag) *
                   </label>
                   <input
                     type="text"
@@ -311,10 +375,59 @@ const Auction = () => {
                     name="oracleNumber"
                     value={formData.oracleNumber}
                     onChange={handleOracleNumberChange}
-                    required
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors duration-200"
-                    placeholder="Enter Oracle Number"
+                    onFocus={() => {
+                      if ((formData.oracleNumber || '').trim().length >= 2) {
+                        setShowAssetSuggestions(true);
+                      }
+                    }}
+                    onBlur={() => setTimeout(() => setShowAssetSuggestions(false), 200)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Escape') setShowAssetSuggestions(false);
+                    }}
+                    className="w-full px-4 py-3 border border-gray-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors duration-200 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder-gray-400 dark:placeholder-slate-400"
+                    placeholder="Type to search (min 2 chars): Oracle number, Asset Tag, serial number, or ID:123"
+                    autoComplete="off"
                   />
+                  {showAssetSuggestions && filteredAssetSuggestions.length > 0 && (
+                    <div className="absolute z-50 w-full top-full mt-1.5 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-700 rounded-lg shadow-xl max-h-64 overflow-auto text-slate-900 dark:text-slate-100">
+                      {filteredAssetSuggestions.map(a => (
+                        <div
+                          key={a.id}
+                          className="px-4 py-3 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700/80 border-b border-gray-100 dark:border-slate-700 last:border-b-0 transition-colors"
+                          onMouseDown={() => selectAssetIdentifier(a)}
+                        >
+                          <div className="font-semibold text-gray-900 dark:text-slate-100 flex items-center justify-between">
+                            <span>{a.model_name || a.device_type || 'Asset'}</span>
+                            <div className="flex items-center gap-1.5">
+                              {a.status === 'need to be auction' && (
+                                <span className="text-xs bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300 px-2 py-0.5 rounded font-medium">
+                                  Need to be Auctioned
+                                </span>
+                              )}
+                              <span className="text-xs bg-gray-100 dark:bg-slate-700 text-gray-600 dark:text-slate-300 px-2 py-0.5 rounded font-normal">ID: {a.id}</span>
+                            </div>
+                          </div>
+                          <div className="text-xs text-gray-600 dark:text-slate-400 mt-1 flex flex-wrap gap-2">
+                            {a.serial_number && (
+                              <span className="bg-blue-50 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 font-mono px-2 py-0.5 rounded border border-blue-100 dark:border-blue-800">
+                                SN: {a.serial_number}
+                              </span>
+                            )}
+                            {a.oracle_number && !a.oracle_number.startsWith('WB-') && !/^AUTO[a-f0-9]{32}$/i.test(a.oracle_number) && (
+                              <span className="bg-purple-50 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 px-2 py-0.5 rounded border border-purple-100 dark:border-purple-800">
+                                Oracle: {a.oracle_number}
+                              </span>
+                            )}
+                            {a.asset_tag && (
+                              <span className="bg-amber-50 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 px-2 py-0.5 rounded border border-amber-100 dark:border-amber-800">
+                                Tag: {a.asset_tag}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                   {loadingAsset && (
                     <div className="flex items-center mt-2">
                       <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-blue-600"></div>
@@ -331,8 +444,8 @@ const Auction = () => {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label htmlFor="assetType" className="block text-sm font-medium text-gray-700 mb-2">
-                      Asset Type
+                    <label htmlFor="assetType" className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
+                      Item Type
                     </label>
                     <input
                       type="text"
@@ -340,12 +453,12 @@ const Auction = () => {
                       name="assetType"
                       value={formData.assetType}
                       readOnly
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg bg-gray-50 text-gray-600"
+                      className="w-full px-4 py-3 border border-gray-300 dark:border-slate-700 rounded-lg bg-gray-50 dark:bg-slate-800/70 text-gray-600 dark:text-slate-300"
                       placeholder="Auto-filled"
                     />
                   </div>
                   <div>
-                    <label htmlFor="brandName" className="block text-sm font-medium text-gray-700 mb-2">
+                    <label htmlFor="brandName" className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
                       Asset Brand
                     </label>
                     <input
@@ -354,7 +467,7 @@ const Auction = () => {
                       name="brandName"
                       value={formData.brandName}
                       readOnly
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg bg-gray-50 text-gray-600"
+                      className="w-full px-4 py-3 border border-gray-300 dark:border-slate-700 rounded-lg bg-gray-50 dark:bg-slate-800/70 text-gray-600 dark:text-slate-300"
                       placeholder="Auto-filled"
                     />
                   </div>
@@ -362,7 +475,7 @@ const Auction = () => {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label htmlFor="modelName" className="block text-sm font-medium text-gray-700 mb-2">
+                    <label htmlFor="modelName" className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
                       Asset Model
                     </label>
                     <input
@@ -371,12 +484,12 @@ const Auction = () => {
                       name="modelName"
                       value={formData.modelName}
                       readOnly
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg bg-gray-50 text-gray-600"
+                      className="w-full px-4 py-3 border border-gray-300 dark:border-slate-700 rounded-lg bg-gray-50 dark:bg-slate-800/70 text-gray-600 dark:text-slate-300"
                       placeholder="Auto-filled"
                     />
                   </div>
                   <div>
-                    <label htmlFor="serialNumber" className="block text-sm font-medium text-gray-700 mb-2">
+                    <label htmlFor="serialNumber" className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
                       Serial Number
                     </label>
                     <input
@@ -385,7 +498,7 @@ const Auction = () => {
                       name="serialNumber"
                       value={formData.serialNumber}
                       readOnly
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg bg-gray-50 text-gray-600"
+                      className="w-full px-4 py-3 border border-gray-300 dark:border-slate-700 rounded-lg bg-gray-50 dark:bg-slate-800/70 text-gray-600 dark:text-slate-300"
                       placeholder="Auto-filled"
                     />
                   </div>
@@ -393,7 +506,7 @@ const Auction = () => {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label htmlFor="price" className="block text-sm font-medium text-gray-700 mb-2">
+                    <label htmlFor="price" className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
                       Price (PKR) *
                     </label>
                     <input
@@ -405,12 +518,12 @@ const Auction = () => {
                       required
                       min="0"
                       step="0.01"
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors duration-200"
+                      className="w-full px-4 py-3 border border-gray-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder-gray-400 dark:placeholder-slate-400 transition-colors duration-200"
                       placeholder="Enter price"
                     />
                   </div>
                   <div>
-                    <label htmlFor="auctionDate" className="block text-sm font-medium text-gray-700 mb-2">
+                    <label htmlFor="auctionDate" className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
                       Auction Date *
                     </label>
                     <input
@@ -420,7 +533,7 @@ const Auction = () => {
                       value={formData.auctionDate}
                       onChange={handleInputChange}
                       required
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors duration-200"
+                      className="w-full px-4 py-3 border border-gray-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 transition-colors duration-200"
                     />
                   </div>
                 </div>
@@ -428,7 +541,7 @@ const Auction = () => {
                 <button
                   type="submit"
                   disabled={loading || isUnderRepair || auctionedOracleNumbers.includes(formData.oracleNumber)}
-                  className="w-full px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
+                  className="w-full px-8 py-3.5 bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-600 text-white font-bold rounded-xl shadow-lg shadow-emerald-500/30 hover:shadow-emerald-500/50 hover:brightness-105 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200"
                 >
                   {loading ? (
                     <div className="flex items-center justify-center">
@@ -470,12 +583,13 @@ const Auction = () => {
 
           {/* Table Section */}
           <div className="xl:col-span-2">
-            <div className="bg-white rounded-xl shadow-lg border border-gray-200 p-6">
+            <div className="bg-white dark:bg-slate-900/90 rounded-2xl shadow-xl border border-slate-100 dark:border-slate-800 p-6 md:p-8 relative overflow-hidden">
+              <div className="h-1.5 w-full bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-500 absolute top-0 left-0"></div>
               <div className="flex items-center justify-between mb-6">
-                <h3 className="text-xl font-semibold text-gray-900">Recent Auctions</h3>
+                <h3 className="text-xl font-bold text-slate-900 dark:text-white">Recent Auctions</h3>
                 <button 
                   onClick={() => setShowModal(true)}
-                  className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors duration-200"
+                  className="px-5 py-2.5 bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-600 text-white rounded-xl font-bold shadow-md shadow-emerald-500/30 hover:shadow-emerald-500/50 hover:brightness-105 active:scale-95 transition-all text-sm"
                 >
                   View All
                 </button>
@@ -483,51 +597,55 @@ const Auction = () => {
 
               {loadingAuctions ? (
                 <div className="flex justify-center items-center h-32">
-                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
-                  <span className="ml-3 text-gray-600">Loading auctions...</span>
+                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-500"></div>
+                  <span className="ml-3 text-gray-600 dark:text-slate-400">Loading auctions...</span>
                 </div>
               ) : auctions.length === 0 ? (
                 <div className="text-center py-12">
-                  <FaGavel className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-                  <p className="text-gray-500 text-lg">No auctions found.</p>
-                  <p className="text-gray-400 text-sm">Create your first auction using the form.</p>
+                  <FaGavel className="h-12 w-12 text-gray-400 dark:text-slate-600 mx-auto mb-4" />
+                  <p className="text-gray-500 dark:text-slate-400 text-lg">No auctions found.</p>
+                  <p className="text-gray-400 dark:text-slate-500 text-sm">Create your first auction using the form.</p>
                 </div>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full">
-                    <thead className="bg-gray-50">
+                    <thead className="bg-gray-50 dark:bg-slate-800">
                       <tr>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Oracle Number</th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Type</th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Model</th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Brand</th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Serial Number</th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Price (PKR)</th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Auction Date</th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-slate-300 uppercase tracking-wider">Oracle Number</th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-slate-300 uppercase tracking-wider">Asset Tag</th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-slate-300 uppercase tracking-wider">Type</th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-slate-300 uppercase tracking-wider">Model</th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-slate-300 uppercase tracking-wider">Brand</th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-slate-300 uppercase tracking-wider">Serial Number</th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-slate-300 uppercase tracking-wider">Price (PKR)</th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-slate-300 uppercase tracking-wider">Auction Date</th>
                       </tr>
                     </thead>
-                    <tbody className="bg-white divide-y divide-gray-200">
+                    <tbody className="bg-white dark:bg-slate-900 divide-y divide-gray-200 dark:divide-slate-800">
                       {auctions.slice(0, 5).map(auction => (
-                        <tr key={auction.id} className="hover:bg-gray-50 transition-colors duration-150">
-                          <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                        <tr key={auction.id} className="hover:bg-gray-50 dark:hover:bg-slate-800/60 transition-colors duration-150">
+                          <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-slate-100">
                             {auction.oracle_number || '-'}
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                          <td className="px-6 py-4 whitespace-nowrap text-sm font-mono text-gray-600 dark:text-slate-300">
+                            {auction.asset_tag || '-'}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-slate-300">
                             {auction.asset_type || '-'}
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-slate-300">
                             {auction.model_name || '-'}
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-slate-300">
                             {auction.brand_name || '-'}
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-slate-300">
                             {auction.serial_number || '-'}
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm font-semibold text-green-600">
+                          <td className="px-6 py-4 whitespace-nowrap text-sm font-semibold text-emerald-600 dark:text-emerald-400">
                             PKR {auction.price?.toLocaleString()}
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-slate-300">
                             {new Date(auction.auction_date).toLocaleDateString()}
                           </td>
                         </tr>
@@ -542,32 +660,32 @@ const Auction = () => {
 
         {/* Modal for All Auctions */}
         {showModal && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-            <div className="bg-white rounded-xl shadow-2xl max-w-7xl w-full max-h-[90vh] overflow-hidden">
-              <div className="flex items-center justify-between p-6 border-b border-gray-200">
-                <h3 className="text-2xl font-bold text-gray-900 flex items-center">
+          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+            <div className="bg-white dark:bg-slate-900 rounded-xl shadow-2xl max-w-7xl w-full max-h-[90vh] overflow-hidden border border-gray-200 dark:border-slate-800 flex flex-col">
+              <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+                <h3 className="text-2xl font-bold text-gray-900 dark:text-slate-100 flex items-center">
                   <FaGavel className="h-6 w-6 text-blue-600 mr-3" />
                   All Auction Details
                 </h3>
                 <button 
                   onClick={() => setShowModal(false)}
-                  className="p-2 hover:bg-gray-100 rounded-lg transition-colors duration-200"
+                  className="p-2 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-lg transition-colors duration-200 text-gray-400 hover:text-gray-600 dark:hover:text-slate-200"
                 >
-                  <FaTimes className="h-6 w-6 text-gray-500" />
+                  <FaTimes className="h-6 w-6 text-gray-500 dark:text-slate-400" />
                 </button>
               </div>
 
               {/* Search and Filter Section */}
-              <div className="p-6 border-b border-gray-200 bg-gray-50">
+              <div className="p-6 border-b border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-800/60">
                 <div className="flex flex-col lg:flex-row gap-4">
                   <div className="flex-1 relative">
                     <FaSearch className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
                     <input
                       type="text"
-                      placeholder="Search by Oracle Number, Type, Model, Serial Number, Price..."
+                      placeholder="Search by Oracle Number, Asset Tag, Type, Model, Serial Number, Price..."
                       value={searchTerm}
                       onChange={handleSearchChange}
-                      className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                      className="w-full pl-10 pr-4 py-3 border border-gray-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 placeholder-gray-400 dark:placeholder-slate-400"
                     />
                   </div>
                   
@@ -578,7 +696,7 @@ const Auction = () => {
                         type="date"
                         value={dateFilter}
                         onChange={handleDateFilterChange}
-                        className="pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                        className="pl-10 pr-4 py-3 border border-gray-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100"
                       />
                     </div>
                     
@@ -605,43 +723,47 @@ const Auction = () => {
                 {filteredAuctions.length === 0 ? (
                   <div className="text-center py-12">
                     <FaGavel className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-                    <p className="text-gray-500 text-lg">No auctions found matching your criteria.</p>
+                    <p className="text-gray-500 dark:text-slate-400 text-lg">No auctions found matching your criteria.</p>
                   </div>
                 ) : (
                   <table className="w-full">
-                    <thead className="bg-gray-50 sticky top-0">
+                    <thead className="bg-gray-50 dark:bg-slate-800 border-b border-gray-200 dark:border-slate-700 sticky top-0">
                       <tr>
-                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Oracle Number</th>
-                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Type</th>
-                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Model</th>
-                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Brand</th>
-                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Serial Number</th>
-                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Price (PKR)</th>
-                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Auction Date</th>
+                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 dark:text-slate-300 uppercase tracking-wider">Oracle Number</th>
+                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 dark:text-slate-300 uppercase tracking-wider">Asset Tag</th>
+                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 dark:text-slate-300 uppercase tracking-wider">Type</th>
+                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 dark:text-slate-300 uppercase tracking-wider">Model</th>
+                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 dark:text-slate-300 uppercase tracking-wider">Brand</th>
+                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 dark:text-slate-300 uppercase tracking-wider">Serial Number</th>
+                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 dark:text-slate-300 uppercase tracking-wider">Price (PKR)</th>
+                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 dark:text-slate-300 uppercase tracking-wider">Auction Date</th>
                       </tr>
                     </thead>
-                    <tbody className="bg-white divide-y divide-gray-200">
+                    <tbody className="bg-white dark:bg-slate-900 divide-y divide-gray-200 dark:divide-slate-800">
                       {filteredAuctions.map(auction => (
-                        <tr key={auction.id} className="hover:bg-gray-50 transition-colors duration-150">
-                          <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                        <tr key={auction.id} className="hover:bg-gray-50 dark:hover:bg-slate-800/60 transition-colors duration-150">
+                          <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-slate-100">
                             {auction.oracle_number || '-'}
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                          <td className="px-6 py-4 whitespace-nowrap text-sm font-mono text-gray-600 dark:text-slate-300">
+                            {auction.asset_tag || '-'}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-slate-300">
                             {auction.asset_type || '-'}
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-slate-300">
                             {auction.model_name || '-'}
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-slate-300">
                             {auction.brand_name || '-'}
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-slate-300">
                             {auction.serial_number || '-'}
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm font-semibold text-green-600">
+                          <td className="px-6 py-4 whitespace-nowrap text-sm font-semibold text-emerald-600 dark:text-emerald-400">
                             PKR {auction.price?.toLocaleString()}
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-slate-300">
                             {new Date(auction.auction_date).toLocaleDateString()}
                           </td>
                         </tr>

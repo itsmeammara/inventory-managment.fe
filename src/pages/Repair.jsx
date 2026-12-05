@@ -47,8 +47,9 @@ function Repair() {
   const [activeForm, setActiveForm] = useState("request");
   const [requestUnderRepairOracleNumbers, setRequestUnderRepairOracleNumbers] = useState([]);
   const [auctionedOracleNumbers, setAuctionedOracleNumbers] = useState([]);
-  const [oracleSuggestions, setOracleSuggestions] = useState([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
+  const [allAssets, setAllAssets] = useState([]);
+  const [showRequestSuggestions, setShowRequestSuggestions] = useState(false);
 
   // New state for search filters
   const [searchFilters, setSearchFilters] = useState({
@@ -73,6 +74,9 @@ function Repair() {
 
   useEffect(() => {
     fetchRepairStats();
+    axios.get(`${API_URL}/api/assets`)
+      .then(res => setAllAssets(res.data || []))
+      .catch(err => console.error("Failed to fetch assets for repair suggestions", err));
     
     // Check for URL parameters to automatically open modal
     const urlParams = new URLSearchParams(window.location.search);
@@ -145,7 +149,7 @@ function Repair() {
       setLoadingAsset(true);
       try {
         console.log(`Fetching asset details for Oracle number: ${oracleNumber}`);
-  const response = await axios.get(`${API_URL}/api/assets/oracle/${oracleNumber}`);
+  const response = await axios.get(`${API_URL}/api/assets/oracle/${encodeURIComponent(oracleNumber)}`);
         const assetData = response.data;
 
         console.log('Asset data received:', assetData);
@@ -160,9 +164,9 @@ function Repair() {
         }));
 
         // Check if oracle number is already under repair request or auctioned
-        if (requestUnderRepairOracleNumbers.includes(oracleNumber)) {
+        if (requestUnderRepairOracleNumbers.includes(assetData.oracle_number)) {
           setFormErrors(prev => ({ ...prev, oracle_number: "This asset is already under repair request" }));
-        } else if (auctionedOracleNumbers.includes(oracleNumber)) {
+        } else if (auctionedOracleNumbers.includes(assetData.oracle_number)) {
           setFormErrors(prev => ({ ...prev, oracle_number: "This asset is currently auctioned and cannot be repaired" }));
         } else {
           setFormErrors(prev => ({ ...prev, oracle_number: "" }));
@@ -170,7 +174,7 @@ function Repair() {
       } catch (error) {
         console.error('Error fetching asset details:', error);
         if (error.response?.status === 404) {
-          setFormErrors(prev => ({ ...prev, oracle_number: "Asset not found with this Oracle number" }));
+          setFormErrors(prev => ({ ...prev, oracle_number: error.response?.data?.error || "Asset not found with this identifier" }));
         } else {
           setFormErrors(prev => ({ ...prev, oracle_number: "Error fetching asset details" }));
         }
@@ -211,12 +215,6 @@ function Repair() {
     }
   };
 
-  // Handle search filter input changes
-  const handleSearchFilterChange = (e) => {
-    const { name, value } = e.target;
-    setSearchFilters(prev => ({ ...prev, [name]: value }));
-  };
-
   // Handle global search input change
   const handleGlobalSearchChange = (e) => {
     const value = e.target.value;
@@ -249,12 +247,16 @@ function Repair() {
   const validateForm = () => {
     const errors = {};
 
-    if (!repairForm.oracle_number.trim()) {
-      errors.oracle_number = "Oracle Number is required";
+    if (!repairForm.oracle_number || !repairForm.oracle_number.trim()) {
+      errors.oracle_number = "Asset Identifier (Oracle #, Serial #, or Asset Tag) is required";
+    } else if (formErrors.oracle_number) {
+      errors.oracle_number = formErrors.oracle_number;
     } else if (requestUnderRepairOracleNumbers.includes(repairForm.oracle_number)) {
       errors.oracle_number = "This asset is already under repair request";
     } else if (auctionedOracleNumbers.includes(repairForm.oracle_number)) {
       errors.oracle_number = "This asset is currently auctioned and cannot be repaired";
+    } else if (!repairForm.asset_type && !repairForm.asset_model) {
+      errors.oracle_number = "Please provide a valid matched asset identifier";
     }
 
     if (!repairForm.problem_description.trim()) {
@@ -276,7 +278,7 @@ function Repair() {
     setSubmitStatus("submitting");
     
     try {
-  const response = await axios.post(`${API_URL}/api/repairs/request`, {
+      await axios.post(`${API_URL}/api/repairs/request`, {
         oracle_number: repairForm.oracle_number,
         repair_description: repairForm.problem_description,
         employee_name: repairForm.employee_name,
@@ -301,6 +303,7 @@ function Repair() {
       setTimeout(() => setSubmitStatus(null), 3000);
     } catch (error) {
       setSubmitStatus("error");
+      setFormErrors(prev => ({ ...prev, oracle_number: error.response?.data?.error || 'Could not identify this asset.' }));
       console.error("Failed to submit repair request:", error);
       setTimeout(() => setSubmitStatus(null), 3000);
     }
@@ -379,17 +382,9 @@ function Repair() {
     
     // Handle oracle number field specifically
     if (name === "oracle_number") {
-      if (value) {
+      if (value.trim().length >= 2) {
         setShowSuggestions(true);
-        
-        // Validate if the entered value exists in under-repair oracle numbers
-        const isValidOracleNumber = underRepairOracleNumbers.includes(value);
-        if (!isValidOracleNumber && value.length > 0) {
-          setCompletionFormErrors(prev => ({ 
-            ...prev, 
-            oracle_number: "Please select a valid under-repair Oracle number" 
-          }));
-        }
+        fetchAssetDetails(value);
       } else {
         setShowSuggestions(false);
         setCompletionFormErrors(prev => ({ ...prev, oracle_number: "" }));
@@ -399,7 +394,7 @@ function Repair() {
 
   // Handle focus on oracle number field
   const handleOracleNumberFocus = () => {
-    if (underRepairOracleNumbers.length > 0) {
+    if ((completionForm.oracle_number || '').trim().length >= 2 && underRepairOracleNumbers.length > 0) {
       setShowSuggestions(true);
     }
   };
@@ -412,20 +407,15 @@ function Repair() {
       
       // Validate the oracle number on blur
       const oracleNumber = completionForm.oracle_number;
-      if (oracleNumber && !underRepairOracleNumbers.includes(oracleNumber)) {
-        setCompletionFormErrors(prev => ({ 
-          ...prev, 
-          oracle_number: "Please select a valid under-repair Oracle number from the suggestions" 
-        }));
-      }
+      if (oracleNumber) fetchAssetDetails(oracleNumber);
     }, 200);
   };
 
   // Filter suggestions based on input
   const getFilteredSuggestions = () => {
-    const inputValue = completionForm.oracle_number.toLowerCase();
-    if (!inputValue) {
-      return underRepairOracleNumbers;
+    const inputValue = (completionForm.oracle_number || '').trim().toLowerCase();
+    if (inputValue.length < 2) {
+      return [];
     }
     
     return underRepairOracleNumbers.filter(number => 
@@ -433,11 +423,40 @@ function Repair() {
     );
   };
 
+  const filteredRequestSuggestions = (() => {
+    const q = (repairForm.oracle_number || '').trim().toLowerCase();
+    if (q.length < 2) return [];
+    return (allAssets || [])
+      .filter(a => a.status !== 'auctioned')
+      .filter(a => (
+        (a.oracle_number && a.oracle_number.toLowerCase().includes(q)) ||
+        (a.asset_tag && a.asset_tag.toLowerCase().includes(q)) ||
+        (a.serial_number && a.serial_number.toLowerCase().includes(q)) ||
+        (a.model_name && a.model_name.toLowerCase().includes(q)) ||
+        (a.device_type && a.device_type.toLowerCase().includes(q)) ||
+        (a.assigned_to && a.assigned_to.toLowerCase().includes(q)) ||
+        String(a.id).includes(q)
+      ));
+  })();
+
+  const selectRequestAssetIdentifier = (asset) => {
+    const ident = asset.oracle_number && !asset.oracle_number.startsWith('WB-') && !/^AUTO[a-f0-9]{32}$/i.test(asset.oracle_number)
+      ? asset.oracle_number
+      : (asset.asset_tag || asset.serial_number || `ID:${asset.id}`);
+    setShowRequestSuggestions(false);
+    handleOracleNumberChange({ target: { value: ident } });
+  };
+
   // Fetch asset details based on oracle number
   const fetchAssetDetails = async (oracleNumber) => {
     try {
-    const response = await axios.get(`${API_URL}/api/assets/oracle/${oracleNumber}`);
+    const response = await axios.get(`${API_URL}/api/assets/oracle/${encodeURIComponent(oracleNumber)}`);
       const assetData = response.data;
+      setCompletionFormErrors(prev => ({
+        ...prev,
+        oracle_number: underRepairOracleNumbers.includes(assetData.oracle_number)
+          ? '' : 'Select an asset with an active repair request.'
+      }));
       
       setCompletionForm(prev => ({
         ...prev,
@@ -448,6 +467,7 @@ function Repair() {
         designation: assetData.designation || ""
       }));
     } catch (error) {
+      setCompletionFormErrors(prev => ({ ...prev, oracle_number: error.response?.data?.error || 'Asset not found with this identifier.' }));
       console.error("Failed to fetch asset details:", error);
     }
   };
@@ -462,8 +482,12 @@ function Repair() {
   const validateCompletionForm = () => {
     const errors = {};
 
-    if (!completionForm.oracle_number.trim()) {
-      errors.oracle_number = "Oracle Number is required";
+    if (!completionForm.oracle_number || !completionForm.oracle_number.trim()) {
+      errors.oracle_number = "Asset Identifier (Oracle #, Serial #, or Asset Tag) is required";
+    } else if (completionFormErrors.oracle_number) {
+      errors.oracle_number = completionFormErrors.oracle_number;
+    } else if (!completionForm.asset_type && !completionForm.asset_model) {
+      errors.oracle_number = "Please select an asset with an active repair request";
     }
 
     if (!completionForm.repair_description.trim()) {
@@ -501,7 +525,7 @@ function Repair() {
         formData.append("voucher_file", completionForm.voucher_file);
       }
       
-  const response = await axios.post(`${API_URL}/api/repairs/complete`, formData, {
+      await axios.post(`${API_URL}/api/repairs/complete`, formData, {
         headers: {
           "Content-Type": "multipart/form-data"
         }
@@ -612,101 +636,157 @@ function Repair() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 p-6">
+    <div className="min-h-screen bg-transparent p-6">
       <div className="max-w-7xl mx-auto">
         <div className="mb-8">
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">Repair Management System</h1>
-          <p className="text-gray-600">Track and manage asset repairs efficiently</p>
+          <span className="text-xs font-extrabold tracking-widest text-emerald-600 dark:text-emerald-400 uppercase">MAINTENANCE & WORK ORDERS</span>
+          <h1 className="text-3xl font-black text-slate-900 dark:text-white mt-1 mb-2">Repair Management System</h1>
+          <p className="text-sm font-medium text-slate-500 dark:text-slate-400">Track diagnostics, vendor servicing, and completion logs</p>
         </div>
 
         {/* Statistics Cards */}
         {repairStats ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
             <div 
-              className="repair-stat-card repair-stat-progress bg-white rounded-xl shadow-lg border border-gray-200 p-6 cursor-pointer transform transition-all duration-200 hover:scale-105 hover:shadow-xl"
+              className="repair-stat-card repair-stat-progress bg-white dark:bg-slate-900/90 rounded-2xl shadow-xl border border-slate-100 dark:border-slate-800 p-6 cursor-pointer transform transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl relative overflow-hidden group"
               onClick={() => openModal('in-progress')}
             >
+              <div className="h-1.5 w-full bg-gradient-to-r from-amber-500 to-orange-600 absolute top-0 left-0"></div>
               <div className="flex items-center">
-                <div className="repair-stat-icon p-3 bg-yellow-100 rounded-lg">
-                  <FaWrench className="h-8 w-8 text-yellow-600" />
+                <div className="w-14 h-14 bg-gradient-to-br from-amber-500 to-orange-600 text-white rounded-2xl flex items-center justify-center shadow-lg shadow-amber-500/30 group-hover:scale-110 transition-transform">
+                  <FaWrench className="h-7 w-7" />
                 </div>
-                <div className="ml-4">
-                  <h3 className="text-lg font-semibold text-gray-900">Under Repair</h3>
-                  <p className="text-3xl font-bold text-yellow-600">{repairStats.under_repair}</p>
-                  <p className="text-sm text-gray-500">Assets currently being repaired</p>
+                <div className="ml-5">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Under Repair</h3>
+                  <p className="text-3xl font-black text-amber-600 dark:text-amber-400">{repairStats.under_repair}</p>
+                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-1">Assets currently being repaired</p>
                 </div>
               </div>
             </div>
 
             <div 
-              className="repair-stat-card repair-stat-complete bg-white rounded-xl shadow-lg border border-gray-200 p-6 cursor-pointer transform transition-all duration-200 hover:scale-105 hover:shadow-xl"
+              className="repair-stat-card repair-stat-complete bg-white dark:bg-slate-900/90 rounded-2xl shadow-xl border border-slate-100 dark:border-slate-800 p-6 cursor-pointer transform transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl relative overflow-hidden group"
               onClick={() => openModal('completed')}
             >
+              <div className="h-1.5 w-full bg-gradient-to-r from-emerald-500 to-teal-600 absolute top-0 left-0"></div>
               <div className="flex items-center">
-                <div className="repair-stat-icon p-3 bg-green-100 rounded-lg">
-                  <FaCheckCircle className="h-8 w-8 text-green-600" />
+                <div className="w-14 h-14 bg-gradient-to-br from-emerald-500 to-teal-600 text-white rounded-2xl flex items-center justify-center shadow-lg shadow-emerald-500/30 group-hover:scale-110 transition-transform">
+                  <FaCheckCircle className="h-7 w-7" />
                 </div>
-                <div className="ml-4">
-                  <h3 className="text-lg font-semibold text-gray-900">Completed Repairs</h3>
-                  <p className="text-3xl font-bold text-green-600">{repairStats.completed}</p>
-                  <p className="text-sm text-gray-500">Repairs successfully completed</p>
+                <div className="ml-5">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Completed Repairs</h3>
+                  <p className="text-3xl font-black text-emerald-600 dark:text-emerald-400">{repairStats.completed}</p>
+                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-1">Repairs successfully completed</p>
                 </div>
               </div>
             </div>
           </div>
         ) : (
           <div className="flex justify-center items-center h-32">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
-            <span className="ml-3 text-gray-600">Loading repair statistics...</span>
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-500"></div>
+            <span className="ml-3 text-slate-600 dark:text-slate-400 font-medium">Loading repair statistics...</span>
           </div>
         )}
 
         {/* Form Toggle */}
-        <div className="bg-white rounded-xl shadow-lg border border-gray-200 p-6 mb-8">
-          <div className="flex border-b border-gray-200 mb-6">
+        <div className="bg-white dark:bg-slate-900/90 rounded-2xl shadow-xl border border-slate-100 dark:border-slate-800 p-6 md:p-8 mb-8 relative overflow-hidden">
+          <div className="h-1.5 w-full bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-500 absolute top-0 left-0"></div>
+          <div className="flex border-b border-slate-200 dark:border-slate-800 pb-4 mb-6 gap-3">
             <button 
               onClick={() => setActiveForm("request")}
-              className={`px-6 py-3 font-medium text-sm border-b-2 transition-colors duration-200 ${
+              className={`px-6 py-3 font-bold text-sm rounded-xl transition-all duration-200 ${
                 activeForm === "request" 
-                  ? "border-blue-500 text-blue-600 bg-blue-50" 
-                  : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
+                  ? "bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-600 text-white shadow-md shadow-emerald-500/30" 
+                  : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
               }`}
             >
               Repair Request Form
             </button>
             <button 
               onClick={() => setActiveForm("completion")}
-              className={`px-6 py-3 font-medium text-sm border-b-2 transition-colors duration-200 ${
+              className={`px-6 py-3 font-bold text-sm rounded-xl transition-all duration-200 ${
                 activeForm === "completion" 
-                  ? "border-blue-500 text-blue-600 bg-blue-50" 
-                  : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
+                  ? "bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-600 text-white shadow-md shadow-emerald-500/30" 
+                  : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
               }`}
             >
-              Completion Form
+              Repair Completion Form
             </button>
           </div>
 
           {/* Repair Request Form */}
           {activeForm === "request" && (
             <div>
-              <h3 className="text-xl font-semibold text-gray-900 mb-6">Create Repair Request</h3>
+              <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-6">Repair Request Form</h3>
               <form onSubmit={handleSubmit} className="space-y-6">
                 <div className="grid grid-cols-1 gap-6">
-                  <div>
-                    <label htmlFor="oracle_number" className="block text-sm font-medium text-gray-700 mb-2">
-                      Oracle Number *
+                  <div className="relative">
+                    <label htmlFor="oracle_number" className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
+                      Asset Identifier (Oracle #, Serial #, or Asset Tag) *
                     </label>
                     <input
                       type="text"
                       id="oracle_number"
                       name="oracle_number"
                       value={repairForm.oracle_number}
-                      onChange={handleOracleNumberChange}
-                      placeholder="Enter Oracle Number"
-                      className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors duration-200 ${
+                      onChange={(e) => {
+                        handleOracleNumberChange(e);
+                        if (e.target.value.trim().length >= 2) setShowRequestSuggestions(true);
+                        else setShowRequestSuggestions(false);
+                      }}
+                      onFocus={() => {
+                        if ((repairForm.oracle_number || '').trim().length >= 2) {
+                          setShowRequestSuggestions(true);
+                        }
+                      }}
+                      onBlur={() => setTimeout(() => setShowRequestSuggestions(false), 200)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Escape') setShowRequestSuggestions(false);
+                      }}
+                      autoComplete="off"
+                      placeholder="Type to search (min 2 chars): Oracle number, Asset Tag, serial number, or ID:123"
+                      className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors duration-200 bg-white text-slate-900 dark:bg-slate-800 dark:text-slate-100 dark:border-slate-700 ${
                         formErrors.oracle_number ? 'border-red-500' : 'border-gray-300'
                       }`}
                     />
+                    {showRequestSuggestions && filteredRequestSuggestions.length > 0 && (
+                      <div className="absolute z-50 w-full top-full mt-1.5 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-700 rounded-lg shadow-xl max-h-64 overflow-auto text-slate-900 dark:text-slate-100">
+                        {filteredRequestSuggestions.map(a => (
+                          <div
+                            key={a.id}
+                            className="px-4 py-3 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700/80 border-b border-gray-100 dark:border-slate-700 last:border-b-0 transition-colors"
+                            onMouseDown={() => selectRequestAssetIdentifier(a)}
+                          >
+                            <div className="font-semibold text-gray-900 dark:text-slate-100 flex items-center justify-between">
+                              <span>{a.model_name || a.device_type || 'Asset'}</span>
+                              <span className="text-xs bg-gray-100 dark:bg-slate-700 text-gray-600 dark:text-slate-300 px-2 py-0.5 rounded font-normal">ID: {a.id}</span>
+                            </div>
+                            <div className="text-xs text-gray-600 dark:text-slate-400 mt-1 flex flex-wrap gap-2">
+                              {a.serial_number && (
+                                <span className="bg-blue-50 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 font-mono px-2 py-0.5 rounded border border-blue-100 dark:border-blue-800">
+                                  SN: {a.serial_number}
+                                </span>
+                              )}
+                              {a.oracle_number && !a.oracle_number.startsWith('WB-') && !/^AUTO[a-f0-9]{32}$/i.test(a.oracle_number) && (
+                                <span className="bg-purple-50 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 px-2 py-0.5 rounded border border-purple-100 dark:border-purple-800">
+                                  Oracle: {a.oracle_number}
+                                </span>
+                              )}
+                              {a.asset_tag && (
+                                <span className="bg-amber-50 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 px-2 py-0.5 rounded border border-amber-100 dark:border-amber-800">
+                                  Tag: {a.asset_tag}
+                                </span>
+                              )}
+                              {a.assigned_to && (
+                                <span className="text-gray-500 dark:text-slate-400 py-0.5">
+                                  Holder: {a.assigned_to}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                     {loadingAsset && (
                       <div className="flex items-center mt-2">
                         <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-blue-600"></div>
@@ -721,8 +801,8 @@ function Repair() {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div>
-                    <label htmlFor="asset_type" className="block text-sm font-medium text-gray-700 mb-2">
-                      Asset Type
+                    <label htmlFor="asset_type" className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
+                      Item Type
                     </label>
                     <input
                       type="text"
@@ -730,14 +810,14 @@ function Repair() {
                       name="asset_type"
                       value={repairForm.asset_type}
                       onChange={handleInputChange}
-                      placeholder="Asset Type"
+                      placeholder="Item Type"
                       readOnly
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg bg-gray-50 text-gray-600"
+                      className="w-full px-4 py-3 border border-gray-300 dark:border-slate-700 rounded-lg bg-gray-50 dark:bg-slate-800/70 text-gray-600 dark:text-slate-300"
                     />
                   </div>
                   
                   <div>
-                    <label htmlFor="asset_model" className="block text-sm font-medium text-gray-700 mb-2">
+                    <label htmlFor="asset_model" className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
                       Asset Model
                     </label>
                     <input
@@ -748,14 +828,14 @@ function Repair() {
                       onChange={handleInputChange}
                       placeholder="Asset Model"
                       readOnly
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg bg-gray-50 text-gray-600"
+                      className="w-full px-4 py-3 border border-gray-300 dark:border-slate-700 rounded-lg bg-gray-50 dark:bg-slate-800/70 text-gray-600 dark:text-slate-300"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                   <div>
-                    <label htmlFor="employee_name" className="block text-sm font-medium text-gray-700 mb-2">
+                    <label htmlFor="employee_name" className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
                       Employee Name
                     </label>
                     <input
@@ -766,12 +846,12 @@ function Repair() {
                       onChange={handleInputChange}
                       placeholder="Employee Name"
                       readOnly
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg bg-gray-50 text-gray-600"
+                      className="w-full px-4 py-3 border border-gray-300 dark:border-slate-700 rounded-lg bg-gray-50 dark:bg-slate-800/70 text-gray-600 dark:text-slate-300"
                     />
                   </div>
                   
                   <div>
-                    <label htmlFor="department" className="block text-sm font-medium text-gray-700 mb-2">
+                    <label htmlFor="department" className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
                       Department
                     </label>
                     <input
@@ -782,12 +862,12 @@ function Repair() {
                       onChange={handleInputChange}
                       placeholder="Department"
                       readOnly
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg bg-gray-50 text-gray-600"
+                      className="w-full px-4 py-3 border border-gray-300 dark:border-slate-700 rounded-lg bg-gray-50 dark:bg-slate-800/70 text-gray-600 dark:text-slate-300"
                     />
                   </div>
                   
                   <div>
-                    <label htmlFor="designation" className="block text-sm font-medium text-gray-700 mb-2">
+                    <label htmlFor="designation" className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
                       Designation
                     </label>
                     <input
@@ -798,13 +878,13 @@ function Repair() {
                       onChange={handleInputChange}
                       placeholder="Designation"
                       readOnly
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg bg-gray-50 text-gray-600"
+                      className="w-full px-4 py-3 border border-gray-300 dark:border-slate-700 rounded-lg bg-gray-50 dark:bg-slate-800/70 text-gray-600 dark:text-slate-300"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label htmlFor="problem_description" className="block text-sm font-medium text-gray-700 mb-2">
+                  <label htmlFor="problem_description" className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
                     Problem Description *
                   </label>
                   <textarea
@@ -814,12 +894,12 @@ function Repair() {
                     onChange={handleInputChange}
                     placeholder="Describe the problem in detail"
                     rows="4"
-                    className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors duration-200 resize-none ${
-                      formErrors.problem_description ? 'border-red-500' : 'border-gray-300'
+                    className={`w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder-gray-400 dark:placeholder-slate-400 transition-colors duration-200 resize-none ${
+                      formErrors.problem_description ? 'border-red-500 dark:border-red-500' : 'border-gray-300 dark:border-slate-700'
                     }`}
                   />
                   {formErrors.problem_description && (
-                    <p className="mt-2 text-sm text-red-600">{formErrors.problem_description}</p>
+                    <p className="mt-2 text-sm text-red-600 dark:text-red-400">{formErrors.problem_description}</p>
                   )}
                 </div>
 
@@ -827,14 +907,14 @@ function Repair() {
                   <button 
                     type="button" 
                     onClick={handleReset}
-                    className="px-6 py-3 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-gray-500 transition-colors duration-200"
+                    className="px-6 py-3 border border-gray-300 dark:border-slate-700 text-gray-700 dark:text-slate-300 bg-white dark:bg-slate-800 rounded-xl hover:bg-gray-50 dark:hover:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 transition-colors duration-200 font-medium"
                   >
                     Reset
                   </button>
                   <button 
                     type="submit" 
                     disabled={submitStatus === "submitting"}
-                    className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
+                    className="px-8 py-3.5 bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-600 text-white font-bold rounded-xl shadow-lg shadow-emerald-500/30 hover:shadow-emerald-500/50 hover:brightness-105 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200"
                   >
                     {submitStatus === "submitting" ? (
                       <div className="flex items-center">
@@ -871,22 +951,26 @@ function Repair() {
           {/* Completion Form */}
           {activeForm === "completion" && (
             <div>
-              <h3 className="text-xl font-semibold text-gray-900 mb-6">Completion Form</h3>
+              <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-6">Repair Completion Form</h3>
               <form onSubmit={handleCompletionSubmit} className="space-y-6">
                 <div className="relative">
-                  <label htmlFor="oracle_number" className="block text-sm font-medium text-gray-700 mb-2">
-                    Oracle Number *
+                  <label htmlFor="completion_oracle_number" className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
+                    Asset Identifier (Oracle #, Serial #, or Asset Tag) *
                   </label>
                   <input
                     type="text"
-                    id="oracle_number"
+                    id="completion_oracle_number"
                     name="oracle_number"
                     value={completionForm.oracle_number}
                     onChange={handleCompletionInputChange}
                     onFocus={handleOracleNumberFocus}
                     onBlur={handleOracleNumberBlur}
-                    placeholder="Enter or select Oracle Number"
-                    className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors duration-200 ${
+                    onKeyDown={(e) => {
+                      if (e.key === 'Escape') setShowSuggestions(false);
+                    }}
+                    autoComplete="off"
+                    placeholder="Type to search (min 2 chars): Oracle number, Asset Tag, serial number, or ID:123"
+                    className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors duration-200 bg-white text-slate-900 dark:bg-slate-800 dark:text-slate-100 dark:border-slate-700 ${
                       completionFormErrors.oracle_number ? 'border-red-500' : 'border-gray-300'
                     }`}
                   />
@@ -900,12 +984,12 @@ function Repair() {
                     </div>
                   )}
                   {showSuggestions && getFilteredSuggestions().length > 0 && (
-                    <ul className="absolute z-10 w-full bg-white border border-gray-300 rounded-lg shadow-lg max-h-60 overflow-auto mt-1">
+                    <ul className="absolute z-50 w-full top-full mt-1.5 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-700 rounded-lg shadow-xl max-h-60 overflow-auto text-slate-900 dark:text-slate-100">
                       {getFilteredSuggestions().map((number) => (
                         <li 
                           key={number} 
-                          onClick={() => handleOracleNumberSelect(number)}
-                          className="px-4 py-3 hover:bg-blue-50 cursor-pointer border-b border-gray-100 last:border-b-0"
+                          onMouseDown={() => handleOracleNumberSelect(number)}
+                          className="px-4 py-3 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer border-b border-gray-100 dark:border-slate-700 text-slate-900 dark:text-slate-100 last:border-b-0 transition-colors"
                         >
                           {number}
                         </li>
@@ -916,8 +1000,8 @@ function Repair() {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div>
-                    <label htmlFor="completion_asset_type" className="block text-sm font-medium text-gray-700 mb-2">
-                      Asset Type
+                    <label htmlFor="completion_asset_type" className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
+                      Item Type
                     </label>
                     <input
                       type="text"
@@ -925,14 +1009,14 @@ function Repair() {
                       name="asset_type"
                       value={completionForm.asset_type}
                       onChange={handleCompletionInputChange}
-                      placeholder="Asset Type"
+                      placeholder="Item Type"
                       readOnly
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg bg-gray-50 text-gray-600"
+                      className="w-full px-4 py-3 border border-gray-300 dark:border-slate-700 rounded-lg bg-gray-50 dark:bg-slate-800/70 text-gray-600 dark:text-slate-300"
                     />
                   </div>
                   
                   <div>
-                    <label htmlFor="completion_asset_model" className="block text-sm font-medium text-gray-700 mb-2">
+                    <label htmlFor="completion_asset_model" className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
                       Asset Model
                     </label>
                     <input
@@ -943,14 +1027,14 @@ function Repair() {
                       onChange={handleCompletionInputChange}
                       placeholder="Asset Model"
                       readOnly
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg bg-gray-50 text-gray-600"
+                      className="w-full px-4 py-3 border border-gray-300 dark:border-slate-700 rounded-lg bg-gray-50 dark:bg-slate-800/70 text-gray-600 dark:text-slate-300"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                   <div>
-                    <label htmlFor="completion_employee_name" className="block text-sm font-medium text-gray-700 mb-2">
+                    <label htmlFor="completion_employee_name" className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
                       Employee Name
                     </label>
                     <input
@@ -961,12 +1045,12 @@ function Repair() {
                       onChange={handleCompletionInputChange}
                       placeholder="Employee Name"
                       readOnly
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg bg-gray-50 text-gray-600"
+                      className="w-full px-4 py-3 border border-gray-300 dark:border-slate-700 rounded-lg bg-gray-50 dark:bg-slate-800/70 text-gray-600 dark:text-slate-300"
                     />
                   </div>
                   
                   <div>
-                    <label htmlFor="completion_department" className="block text-sm font-medium text-gray-700 mb-2">
+                    <label htmlFor="completion_department" className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
                       Department
                     </label>
                     <input
@@ -977,12 +1061,12 @@ function Repair() {
                       onChange={handleCompletionInputChange}
                       placeholder="Department"
                       readOnly
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg bg-gray-50 text-gray-600"
+                      className="w-full px-4 py-3 border border-gray-300 dark:border-slate-700 rounded-lg bg-gray-50 dark:bg-slate-800/70 text-gray-600 dark:text-slate-300"
                     />
                   </div>
                   
                   <div>
-                    <label htmlFor="completion_designation" className="block text-sm font-medium text-gray-700 mb-2">
+                    <label htmlFor="completion_designation" className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
                       Designation
                     </label>
                     <input
@@ -993,13 +1077,13 @@ function Repair() {
                       onChange={handleCompletionInputChange}
                       placeholder="Designation"
                       readOnly
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg bg-gray-50 text-gray-600"
+                      className="w-full px-4 py-3 border border-gray-300 dark:border-slate-700 rounded-lg bg-gray-50 dark:bg-slate-800/70 text-gray-600 dark:text-slate-300"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label htmlFor="repair_description" className="block text-sm font-medium text-gray-700 mb-2">
+                  <label htmlFor="repair_description" className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
                     Repair Description *
                   </label>
                   <textarea
@@ -1009,51 +1093,51 @@ function Repair() {
                     onChange={handleCompletionInputChange}
                     placeholder="Describe the repair work done"
                     rows="4"
-                    className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors duration-200 resize-none ${
-                      completionFormErrors.repair_description ? 'border-red-500' : 'border-gray-300'
+                    className={`w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder-gray-400 dark:placeholder-slate-400 transition-colors duration-200 resize-none ${
+                      completionFormErrors.repair_description ? 'border-red-500 dark:border-red-500' : 'border-gray-300 dark:border-slate-700'
                     }`}
                   />
                   {completionFormErrors.repair_description && (
-                    <p className="mt-2 text-sm text-red-600">{completionFormErrors.repair_description}</p>
+                    <p className="mt-2 text-sm text-red-600 dark:text-red-400">{completionFormErrors.repair_description}</p>
                   )}
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-3">
+                    <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-3">
                       Is Fixed or not *
                     </label>
                     <div className="space-y-3">
-                      <label className="flex items-center">
+                      <label className="flex items-center cursor-pointer">
                         <input
                           type="radio"
                           name="is_fixed"
                           value="fixed"
                           checked={completionForm.is_fixed === "fixed"}
                           onChange={handleCompletionInputChange}
-                          className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300"
+                          className="h-4 w-4 text-emerald-600 focus:ring-emerald-500 border-gray-300 dark:border-slate-600 dark:bg-slate-800"
                         />
-                        <span className="ml-3 text-sm text-gray-700">Fixed</span>
+                        <span className="ml-3 text-sm text-gray-700 dark:text-slate-200">Fixed</span>
                       </label>
-                      <label className="flex items-center">
+                      <label className="flex items-center cursor-pointer">
                         <input
                           type="radio"
                           name="is_fixed"
                           value="not_fixed"
                           checked={completionForm.is_fixed === "not_fixed"}
                           onChange={handleCompletionInputChange}
-                          className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300"
+                          className="h-4 w-4 text-emerald-600 focus:ring-emerald-500 border-gray-300 dark:border-slate-600 dark:bg-slate-800"
                         />
-                        <span className="ml-3 text-sm text-gray-700">Not Fixed</span>
+                        <span className="ml-3 text-sm text-gray-700 dark:text-slate-200">Not Fixed</span>
                       </label>
                     </div>
                     {completionFormErrors.is_fixed && (
-                      <p className="mt-2 text-sm text-red-600">{completionFormErrors.is_fixed}</p>
+                      <p className="mt-2 text-sm text-red-600 dark:text-red-400">{completionFormErrors.is_fixed}</p>
                     )}
                   </div>
 
                   <div>
-                    <label htmlFor="vendor_name" className="block text-sm font-medium text-gray-700 mb-2">
+                    <label htmlFor="vendor_name" className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
                       Vendor Name
                     </label>
                     <input
@@ -1063,14 +1147,14 @@ function Repair() {
                       value={completionForm.vendor_name}
                       onChange={handleCompletionInputChange}
                       placeholder="Enter vendor name"
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors duration-200"
+                      className="w-full px-4 py-3 border border-gray-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder-gray-400 dark:placeholder-slate-400 transition-colors duration-200"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div>
-                    <label htmlFor="repair_cost" className="block text-sm font-medium text-gray-700 mb-2">
+                    <label htmlFor="repair_cost" className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
                       Repair Cost
                     </label>
                     <input
@@ -1081,12 +1165,12 @@ function Repair() {
                       onChange={handleCompletionInputChange}
                       placeholder="Enter repair cost"
                       step="0.01"
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors duration-200"
+                      className="w-full px-4 py-3 border border-gray-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder-gray-400 dark:placeholder-slate-400 transition-colors duration-200"
                     />
                   </div>
                   
                   <div>
-                    <label htmlFor="return_date" className="block text-sm font-medium text-gray-700 mb-2">
+                    <label htmlFor="return_date" className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
                       Return Date
                     </label>
                     <input
@@ -1095,13 +1179,13 @@ function Repair() {
                       name="return_date"
                       value={completionForm.return_date}
                       onChange={handleCompletionInputChange}
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors duration-200"
+                      className="w-full px-4 py-3 border border-gray-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 transition-colors duration-200"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label htmlFor="voucher_file" className="block text-sm font-medium text-gray-700 mb-2">
+                  <label htmlFor="voucher_file" className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
                     Upload Voucher (Optional)
                   </label>
                   <input
@@ -1110,7 +1194,7 @@ function Repair() {
                     name="voucher_file"
                     onChange={handleVoucherUpload}
                     accept=".pdf,.jpg,.jpeg,.png"
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors duration-200 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+                    className="w-full px-4 py-3 border border-gray-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 transition-colors duration-200 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-emerald-50 dark:file:bg-emerald-950/60 file:text-emerald-700 dark:file:text-emerald-300 hover:file:bg-emerald-100 dark:hover:file:bg-emerald-900/60"
                   />
                 </div>
 
@@ -1118,14 +1202,14 @@ function Repair() {
                   <button 
                     type="button" 
                     onClick={handleCompletionReset}
-                    className="px-6 py-3 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-gray-500 transition-colors duration-200"
+                    className="px-6 py-3 border border-gray-300 dark:border-slate-700 text-gray-700 dark:text-slate-300 bg-white dark:bg-slate-800 rounded-xl hover:bg-gray-50 dark:hover:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 transition-colors duration-200 font-medium"
                   >
                     Reset
                   </button>
                   <button 
                     type="submit" 
                     disabled={completionSubmitStatus === "submitting"}
-                    className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
+                    className="px-8 py-3.5 bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-600 text-white font-bold rounded-xl shadow-lg shadow-emerald-500/30 hover:shadow-emerald-500/50 hover:brightness-105 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200"
                   >
                     {completionSubmitStatus === "submitting" ? (
                       <div className="flex items-center">
@@ -1164,145 +1248,142 @@ function Repair() {
 
         {/* Modal for Repair Lists */}
         {modalOpen && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-            <div className="bg-white rounded-xl shadow-2xl max-w-7xl w-full max-h-[90vh] overflow-auto">
-              <div className="flex items-center justify-between p-6 border-b border-gray-200">
-                <h3 className="text-2xl font-bold text-gray-900">
-                  {getStatusDisplayName(selectedStatus)} Repairs
+          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+            <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-7xl w-full max-h-[90vh] overflow-hidden border border-gray-200 dark:border-slate-800 flex flex-col">
+              <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+                <h3 className="text-2xl font-bold text-gray-900 dark:text-slate-100">
+                  {selectedStatus === 'in-progress' ? 'Under Repair Assets' : `${getStatusDisplayName(selectedStatus)} Repairs`}
                 </h3>
                 <button 
                   onClick={closeModal}
-                  className="p-2 hover:bg-gray-100 rounded-lg transition-colors duration-200"
+                  className="p-2 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-lg transition-colors duration-200"
                 >
-                  <FaTimes className="h-6 w-6 text-gray-500" />
+                  <FaTimes className="h-6 w-6 text-gray-500 dark:text-slate-400" />
                 </button>
               </div>
 
               {/* Search and Filter Section */}
-              <div className="p-6 border-b border-gray-200 bg-gray-50">
+              <div className="p-6 border-b border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-800/60">
                 <div className="flex flex-col lg:flex-row gap-4">
                   <div className="flex-1 relative">
-                    <FaSearch className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
+                    <FaSearch className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 dark:text-slate-400 h-5 w-5" />
                     <input
                       type="text"
-                      placeholder="Search by Oracle Number, Asset Type, Employee Name, etc."
+                      placeholder="Search by Oracle Number, Item Type, Employee Name, etc."
                       value={globalSearch}
                       onChange={handleGlobalSearchChange}
-                      className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                      className="w-full pl-10 pr-4 py-3 border border-gray-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder-gray-400 dark:placeholder-slate-400"
                     />
                   </div>
                   
                   <div className="flex gap-3">
                     <button 
                       onClick={() => downloadRepairs(false)}
-                      className="flex items-center px-4 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors duration-200"
+                      className="flex items-center px-5 py-3 bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-600 text-white font-bold rounded-xl hover:brightness-105 active:scale-95 shadow-md shadow-emerald-500/30 transition-all duration-200"
                     >
                       <FaDownload className="mr-2 h-4 w-4" />
                       Download
                     </button>
-                    {/* <button 
-                      onClick={() => downloadRepairs(true)}
-                      className="flex items-center px-4 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors duration-200"
-                    >
-                      <FaDownload className="mr-2 h-4 w-4" />
-                      Download Filtered
-                    </button> */}
                   </div>
                 </div>
               </div>
 
               {/* Table Content */}
-              <div className="overflow-auto max-h-[60vh]">
+              <div className="overflow-auto max-h-[60vh] bg-white dark:bg-slate-900">
                 {loadingRepairs ? (
                   <div className="flex justify-center items-center h-32">
-                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
-                    <span className="ml-3 text-gray-600">Loading repairs...</span>
+                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-500"></div>
+                    <span className="ml-3 text-gray-600 dark:text-slate-400">Loading repairs...</span>
                   </div>
                 ) : repairs.length === 0 ? (
                   <div className="text-center py-12">
-                    <p className="text-gray-500 text-lg">No repairs found.</p>
+                    <p className="text-gray-500 dark:text-slate-400 text-lg">No repairs found.</p>
                   </div>
                 ) : (
                   <table className="w-full">
-                    <thead className="bg-gray-50 sticky top-0">
+                    <thead className="bg-gray-50 dark:bg-slate-800 sticky top-0 border-b border-gray-200 dark:border-slate-700">
                       <tr>
-                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Oracle Number</th>
-                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Asset Type</th>
-                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Asset Model</th>
-                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Employee Name</th>
-                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Designation</th>
-                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Department</th>
-                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 dark:text-slate-300 uppercase tracking-wider">Oracle Number</th>
+                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 dark:text-slate-300 uppercase tracking-wider">Asset Tag</th>
+                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 dark:text-slate-300 uppercase tracking-wider">Item Type</th>
+                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 dark:text-slate-300 uppercase tracking-wider">Asset Model</th>
+                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 dark:text-slate-300 uppercase tracking-wider">Employee Name</th>
+                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 dark:text-slate-300 uppercase tracking-wider">Designation</th>
+                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 dark:text-slate-300 uppercase tracking-wider">Department</th>
+                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 dark:text-slate-300 uppercase tracking-wider">
                           Time of {selectedStatus === 'completed' ? 'Completion' : 'Addition'}
                         </th>
-                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 dark:text-slate-300 uppercase tracking-wider">
                           {selectedStatus === 'completed' ? 'Repair Description' : 'Problem Description'}
                         </th>
                         {selectedStatus === 'completed' && (
                           <>
-                            <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Repair Cost</th>
-                            <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Return Date</th>
-                            <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Voucher</th>
-                            <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Vendor Name</th>
-                            <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Is Fixed</th>
+                            <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 dark:text-slate-300 uppercase tracking-wider">Repair Cost</th>
+                            <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 dark:text-slate-300 uppercase tracking-wider">Return Date</th>
+                            <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 dark:text-slate-300 uppercase tracking-wider">Voucher</th>
+                            <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 dark:text-slate-300 uppercase tracking-wider">Vendor Name</th>
+                            <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 dark:text-slate-300 uppercase tracking-wider">Is Fixed</th>
                           </>
                         )}
                       </tr>
                     </thead>
-                    <tbody className="bg-white divide-y divide-gray-200">
+                    <tbody className="bg-white dark:bg-slate-900 divide-y divide-gray-200 dark:divide-slate-800">
                       {repairs.map((repair, index) => (
-                        <tr key={index} className="hover:bg-gray-50 transition-colors duration-150">
-                          <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                            {repair.oracle_number || 'N/A'}
+                        <tr key={index} className="hover:bg-gray-50 dark:hover:bg-slate-800/60 transition-colors duration-150">
+                          <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-slate-100">
+                            {repair.oracle_number || '-'}
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                          <td className="px-6 py-4 whitespace-nowrap text-sm font-mono text-gray-600 dark:text-slate-300">
+                            {repair.asset_tag || '-'}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-slate-300">
                             {repair.asset_type || 'N/A'}
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-slate-300">
                             {repair.asset_model || 'N/A'}
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-slate-300">
                             {repair.employee_name || 'N/A'}
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-slate-300">
                             {repair.designation || 'N/A'}
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-slate-300">
                             {repair.department || 'N/A'}
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-slate-300">
                             {new Date(repair.start_date).toLocaleDateString()}
                           </td>
-                          <td className="px-6 py-4 text-sm text-gray-500 max-w-xs truncate">
+                          <td className="px-6 py-4 text-sm text-gray-500 dark:text-slate-300 max-w-xs truncate">
                             {repair.repair_description || 'N/A'}
                           </td>
                           {selectedStatus === 'completed' && (
                             <>
-                              <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                              <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-slate-300">
                                 {repair.repair_cost ? `${repair.repair_cost}` : 'N/A'}
                               </td>
-                              <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                              <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-slate-300">
                                 {repair.return_date ? new Date(repair.return_date).toLocaleDateString() : 'N/A'}
                               </td>
-                              <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                              <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-slate-300">
                                 <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
                                   repair.voucher_file 
-                                    ? 'bg-green-100 text-green-800' 
-                                    : 'bg-gray-100 text-gray-800'
+                                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300' 
+                                    : 'bg-gray-100 text-gray-800 dark:bg-slate-800 dark:text-slate-300'
                                 }`}>
                                   {repair.voucher_file ? 'Yes' : 'No'}
                                 </span>
                               </td>
-                              <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                              <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-slate-300">
                                 {repair.vendor_name || 'N/A'}
                               </td>
-                              <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                              <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-slate-300">
                                 <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
                                   repair.is_fixed === 'fixed' 
-                                    ? 'bg-green-100 text-green-800' 
+                                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300' 
                                     : repair.is_fixed === 'not_fixed'
-                                    ? 'bg-red-100 text-red-800'
-                                    : 'bg-gray-100 text-gray-800'
+                                    ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300'
+                                    : 'bg-gray-100 text-gray-800 dark:bg-slate-800 dark:text-slate-300'
                                 }`}>
                                   {repair.is_fixed === 'fixed' ? 'Fixed' : repair.is_fixed === 'not_fixed' ? 'Not Fixed' : 'N/A'}
                                 </span>

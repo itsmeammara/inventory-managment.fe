@@ -402,7 +402,7 @@ const AllAssetsModal = ({ onClose, assets: initialAssets, stockOnly = false }) =
                 placeholder="Search assets..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="block w-full pl-10 pr-3 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white text-sm"
+                className="block w-full pl-10 pr-3 py-3 border border-gray-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder-gray-400 dark:placeholder-slate-400 text-sm"
               />
             </div>
 
@@ -410,15 +410,15 @@ const AllAssetsModal = ({ onClose, assets: initialAssets, stockOnly = false }) =
             <select
               value={assetStatusFilter}
               onChange={(e) => setAssetStatusFilter(e.target.value)}
-              className="block w-full px-3 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white text-sm"
+              className="block w-full px-3 py-3 border border-gray-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm"
             >
-              <option value="all">All Statuses</option>
-              <option value="new">New</option>
-              <option value="used">Used</option>
-              <option value="under repair">Under Repair</option>
-              <option value="damaged">Damaged</option>
-              <option value="auctioned">Auctioned</option>
-              <option value="buyback">Buyback</option>
+              <option value="all" className="bg-white text-slate-900 dark:bg-slate-800 dark:text-slate-100">All Statuses</option>
+              <option value="new" className="bg-white text-slate-900 dark:bg-slate-800 dark:text-slate-100">New</option>
+              <option value="used" className="bg-white text-slate-900 dark:bg-slate-800 dark:text-slate-100">Used</option>
+              <option value="under repair" className="bg-white text-slate-900 dark:bg-slate-800 dark:text-slate-100">Under Repair</option>
+              <option value="damaged" className="bg-white text-slate-900 dark:bg-slate-800 dark:text-slate-100">Damaged</option>
+              <option value="auctioned" className="bg-white text-slate-900 dark:bg-slate-800 dark:text-slate-100">Auctioned</option>
+              <option value="buyback" className="bg-white text-slate-900 dark:bg-slate-800 dark:text-slate-100">Buyback</option>
             </select>
 
             {/* Date Filter From */}
@@ -474,12 +474,12 @@ const AllAssetsModal = ({ onClose, assets: initialAssets, stockOnly = false }) =
                   setItemsPerPage(Number(e.target.value));
                   setCurrentPage(1);
                 }}
-                className="px-2 py-1 border border-gray-300 rounded text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                className="px-2 py-1 border border-gray-300 dark:border-slate-700 rounded text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
               >
-                <option value={10}>10</option>
-                <option value={25}>25</option>
-                <option value={50}>50</option>
-                <option value={100}>100</option>
+                <option value={10} className="bg-white text-slate-900 dark:bg-slate-800 dark:text-slate-100">10</option>
+                <option value={25} className="bg-white text-slate-900 dark:bg-slate-800 dark:text-slate-100">25</option>
+                <option value={50} className="bg-white text-slate-900 dark:bg-slate-800 dark:text-slate-100">50</option>
+                <option value={100} className="bg-white text-slate-900 dark:bg-slate-800 dark:text-slate-100">100</option>
               </select>
               <span className="text-sm text-gray-500">per page</span>
             </div>

@@ -148,9 +148,9 @@ const WorkbookInventoryModal = ({ onClose }) => {
                 <tr>{DISPLAY_COLUMNS.map(column => <th key={column.key} className="min-w-36 border-b border-slate-300 px-3 py-3 text-center font-bold align-middle">{column.label}</th>)}</tr>
                 <tr>{DISPLAY_COLUMNS.map(column => (
                   <th key={`filter-${column.key}`} className="border-b border-slate-300 bg-slate-50 px-2 py-2">
-                    <select aria-label={`Filter ${column.label}`} value={filters[column.key] || ''} onChange={event => setFilters(current => ({ ...current, [column.key]: event.target.value }))} className="w-full min-w-28 rounded border border-slate-300 bg-white px-2 py-1 text-xs font-normal normal-case text-slate-800">
-                      <option value="">All</option>
-                      {[...new Set(rows.map(row => String(column.render ? column.render(row) : workbookValue(row, column.source) ?? '')).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).map(value => <option key={value} value={value}>{value}</option>)}
+                    <select aria-label={`Filter ${column.label}`} value={filters[column.key] || ''} onChange={event => setFilters(current => ({ ...current, [column.key]: event.target.value }))} className="w-full min-w-28 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1 text-xs font-normal normal-case text-slate-800 dark:text-slate-100">
+                      <option value="" className="bg-white text-slate-900 dark:bg-slate-800 dark:text-slate-100">All</option>
+                      {[...new Set(rows.map(row => String(column.render ? column.render(row) : workbookValue(row, column.source) ?? '')).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).map(value => <option key={value} value={value} className="bg-white text-slate-900 dark:bg-slate-800 dark:text-slate-100">{value}</option>)}
                     </select>
                   </th>
                 ))}</tr>

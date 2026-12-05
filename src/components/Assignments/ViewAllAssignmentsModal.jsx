@@ -41,13 +41,17 @@ const ViewAllAssignmentsModal = ({ isOpen, onClose }) => {
         })
         .map(assignment => ({
           id: assignment.id,
-          oracleNumber: assignment.oracle_number,
+          oracleNumber: assignment.oracle_number || '',
+          assetTag: assignment.asset_tag || '',
           serialNumber: assignment.serial_number || '-',
           deviceName: assignment.device_name || 'N/A',
           type: assignment.asset_type || 'N/A',
           employeeName: assignment.employee_name,
           designation: assignment.designation || '',
           department: assignment.department || '',
+          officeBuilding: assignment.office_building || '',
+          regionalOfficeCity: assignment.regional_office_city || '',
+          floor: assignment.floor || '',
           assignmentDate: assignment.assignment_date || '',
           expectedReturnDate: assignment.expected_return_date || '',
           actualReturnDate: assignment.actual_return_date || '-',
@@ -75,6 +79,7 @@ const ViewAllAssignmentsModal = ({ isOpen, onClose }) => {
       filtered = filtered.filter(assignment =>
         assignment.employeeName.toLowerCase().includes(searchTerm.toLowerCase()) ||
         assignment.oracleNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        assignment.assetTag.toLowerCase().includes(searchTerm.toLowerCase()) ||
         assignment.serialNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
         assignment.deviceName.toLowerCase().includes(searchTerm.toLowerCase()) ||
         assignment.department.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -125,7 +130,7 @@ const ViewAllAssignmentsModal = ({ isOpen, onClose }) => {
 
 const handleDownload = () => {
     const csvContent = [
-      ['Oracle Number', 'Serial Number', 'Device Name', 'Type', 'Employee Name', 'Designation', 
+      ['Oracle Number', 'Asset Tag', 'Serial Number', 'Device Name', 'Type', 'Employee Name', 'Designation', 
         'Department', 'Assignment Date', 'Expected Return Date', 'Time Covered', 'Time Remaining',
         'Status', 'Allocation Voucher', 'Notes'],
       ...filteredAssignments.map(assignment => {
@@ -133,7 +138,8 @@ const handleDownload = () => {
           ? 'Overdue'
           : `${assignment.remainingTime} days`;
         return [
-          assignment.oracleNumber,
+          assignment.oracleNumber || '-',
+          assignment.assetTag || '-',
           assignment.serialNumber,
           assignment.deviceName,
           assignment.type,
@@ -166,36 +172,36 @@ const handleDownload = () => {
     switch (status.toLowerCase()) {
       case 'assigned':
         return (
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
-            <div className="w-1.5 h-1.5 bg-green-600 rounded-full mr-1.5"></div>
+          <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-900 border border-blue-300 dark:bg-blue-950/80 dark:text-blue-300 dark:border-blue-700/60 shadow-sm">
+            <span className="w-1.5 h-1.5 bg-blue-500 rounded-full mr-1.5 shadow-[0_0_6px_#3b82f6]"></span>
             Assigned
           </span>
         );
       case 'under repair':
         return (
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
-            <div className="w-1.5 h-1.5 bg-yellow-600 rounded-full mr-1.5"></div>
+          <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-900 border border-amber-300 dark:bg-amber-950/80 dark:text-amber-300 dark:border-amber-700/60 shadow-sm">
+            <span className="w-1.5 h-1.5 bg-amber-500 rounded-full mr-1.5 shadow-[0_0_6px_#f59e0b]"></span>
             Under Repair
           </span>
         );
       case 'returned':
         return (
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-            <div className="w-1.5 h-1.5 bg-blue-600 rounded-full mr-1.5"></div>
+          <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-teal-100 text-teal-900 border border-teal-300 dark:bg-teal-950/80 dark:text-teal-300 dark:border-teal-700/60 shadow-sm">
+            <span className="w-1.5 h-1.5 bg-teal-500 rounded-full mr-1.5 shadow-[0_0_6px_#14b8a6]"></span>
             Returned
           </span>
         );
       case 'overdue':
         return (
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
-            <div className="w-1.5 h-1.5 bg-red-600 rounded-full mr-1.5"></div>
+          <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-900 border border-rose-300 dark:bg-rose-950/80 dark:text-rose-300 dark:border-rose-700/60 shadow-sm">
+            <span className="w-1.5 h-1.5 bg-rose-500 rounded-full mr-1.5 shadow-[0_0_6px_#f43f5e]"></span>
             Overdue
           </span>
         );
       default:
         return (
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800">
-            <div className="w-1.5 h-1.5 bg-gray-600 rounded-full mr-1.5"></div>
+          <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-800 border border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 shadow-sm">
+            <span className="w-1.5 h-1.5 bg-slate-500 rounded-full mr-1.5"></span>
             {status}
           </span>
         );
@@ -227,24 +233,25 @@ const handleDownload = () => {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 backdrop-blur-sm flex items-center justify-center z-50 px-2.5 py-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-none max-h-[90vh] flex flex-col">
+    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 px-2.5 py-4">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-none max-h-[90vh] flex flex-col border border-slate-100 dark:border-slate-800 text-slate-900 dark:text-slate-100 relative overflow-hidden">
+        <div className="h-1.5 w-full bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-500 absolute top-0 left-0"></div>
         {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-gray-200">
+        <div className="flex items-center justify-between p-6 border-b border-slate-200 dark:border-slate-800">
           <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 bg-gradient-to-br from-green-500 to-green-700 rounded-xl flex items-center justify-center">
+            <div className="w-10 h-10 bg-gradient-to-br from-emerald-500 to-teal-600 rounded-xl flex items-center justify-center text-white shadow-md shadow-emerald-500/30">
               <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"></path>
               </svg>
             </div>
             <div>
-              <h2 className="text-2xl font-bold text-gray-900">All Asset Assignments</h2>
-              <p className="text-sm text-gray-500">Manage and track all asset assignments</p>
+              <h2 className="text-2xl font-bold text-slate-900 dark:text-white">All Asset Assignments</h2>
+              <p className="text-sm font-medium text-slate-500 dark:text-slate-400">Manage and track all asset allocations and deployment</p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="w-10 h-10 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center transition-colors duration-200"
+            className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center justify-center transition-colors duration-200 text-slate-500 dark:text-slate-400"
           >
             <svg className="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"></path>
@@ -267,7 +274,7 @@ const handleDownload = () => {
                 placeholder="Search assignments..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="block w-full pl-10 pr-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 bg-white"
+                className="block w-full pl-10 pr-3 py-2.5 border border-gray-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 placeholder-gray-400 dark:placeholder-slate-400"
               />
             </div>
 
@@ -275,11 +282,11 @@ const handleDownload = () => {
             <select
               value={filterType}
               onChange={(e) => setFilterType(e.target.value)}
-              className="block w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 bg-white"
+              className="block w-full px-3 py-2.5 border border-gray-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100"
             >
-              <option value="all">All Types</option>
+              <option value="all" className="bg-white text-slate-900 dark:bg-slate-800 dark:text-slate-100">All Types</option>
               {[...new Set(allAssignments.map(a => a.type))].map(type => (
-                <option key={type} value={type}>{type}</option>
+                <option key={type} value={type} className="bg-white text-slate-900 dark:bg-slate-800 dark:text-slate-100">{type}</option>
               ))}
             </select>
 
@@ -289,12 +296,12 @@ const handleDownload = () => {
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
-              className="block w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 bg-white"
+              className="block w-full px-3 py-2.5 border border-gray-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100"
             >
-              <option value="assignmentDate">Assignment Date</option>
-              <option value="employeeName">Employee Name</option>
-              <option value="serialNumber">Serial Number</option>
-              <option value="type">Asset Type</option>
+              <option value="assignmentDate" className="bg-white text-slate-900 dark:bg-slate-800 dark:text-slate-100">Assignment Date</option>
+              <option value="employeeName" className="bg-white text-slate-900 dark:bg-slate-800 dark:text-slate-100">Employee Name</option>
+              <option value="serialNumber" className="bg-white text-slate-900 dark:bg-slate-800 dark:text-slate-100">Serial Number</option>
+              <option value="type" className="bg-white text-slate-900 dark:bg-slate-800 dark:text-slate-100">Asset Type</option>
             </select>
 
             {/* Sort Order & Download */}
@@ -302,10 +309,10 @@ const handleDownload = () => {
               <select
                 value={sortOrder}
                 onChange={(e) => setSortOrder(e.target.value)}
-                className="flex-1 px-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 bg-white"
+                className="flex-1 px-3 py-2.5 border border-gray-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100"
               >
-                <option value="desc">Newest First</option>
-                <option value="asc">Oldest First</option>
+                <option value="desc" className="bg-white text-slate-900 dark:bg-slate-800 dark:text-slate-100">Newest First</option>
+                <option value="asc" className="bg-white text-slate-900 dark:bg-slate-800 dark:text-slate-100">Oldest First</option>
               </select>
               <button
                 onClick={handleDownload}
@@ -351,12 +358,13 @@ const handleDownload = () => {
                   <thead className="bg-gray-50 sticky top-0 z-10">
                     <tr>
                       <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Oracle Asset Number</th>
+                      <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Asset Tag</th>
                       <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Serial Number</th>
                       <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Device Name</th>
                       <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Type</th>
-                      <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Employee</th>
+                      <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Assigned To / Deployment</th>
                       <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Department</th>
-                      <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Assignment Date</th>
+                      <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Allocation Date</th>
                       <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Expected Return</th>
                       <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Time Covered</th>
                       <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Remaining</th>
@@ -381,7 +389,10 @@ const handleDownload = () => {
                       filteredAssignments.map((assignment, index) => (
                         <tr key={assignment.id} className={`hover:bg-gray-50 transition-colors duration-150 ${index % 2 === 0 ? 'bg-white' : 'bg-gray-25'}`}>
                           <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                            {assignment.oracleNumber}
+                            {assignment.oracleNumber || '-'}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm font-mono text-gray-700">
+                            {assignment.assetTag || '-'}
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700 font-mono">
                             {assignment.serialNumber}
@@ -395,17 +406,32 @@ const handleDownload = () => {
                             </span>
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap">
-                            <div className="text-sm text-gray-900 font-medium">{assignment.employeeName}</div>
-                            <div className="text-sm text-gray-500">{assignment.designation}</div>
+                            {assignment.employeeName ? (
+                              <>
+                                <div className="text-sm text-gray-900 font-medium">{assignment.employeeName}</div>
+                                <div className="text-sm text-gray-500">{assignment.designation}</div>
+                              </>
+                            ) : (
+                              <>
+                                <div className="text-sm font-medium text-indigo-900 bg-indigo-50 px-2 py-0.5 rounded inline-block">
+                                  {assignment.officeBuilding || 'Shared Deployment'}
+                                </div>
+                                {(assignment.regionalOfficeCity || assignment.floor) && (
+                                  <div className="text-xs text-gray-500 mt-0.5">
+                                    {[assignment.regionalOfficeCity, assignment.floor].filter(Boolean).join(' • ')}
+                                  </div>
+                                )}
+                              </>
+                            )}
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
                             {assignment.department}
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
-                            {assignment.assignmentDate}
+                            {assignment.assignmentDate ? assignment.assignmentDate.split('T')[0] : '-'}
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
-                            {assignment.expectedReturnDate}
+                            {assignment.expectedReturnDate ? assignment.expectedReturnDate.split('T')[0] : '-'}
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
                             {calculateTimeCovered(assignment.assignmentDate, assignment.expectedReturnDate)}

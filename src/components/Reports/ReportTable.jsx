@@ -28,41 +28,80 @@ const ReportTable = ({ assets, advanced, onRowClick }) => {
     </button>
   );
 
-  const StatusBadge = ({ status }) => {
-    const getStatusColor = (status) => {
-      const normalizedStatus = status?.toLowerCase();
+  const StatusBadge = ({ status, onClick }) => {
+    const getStatusStyle = (status) => {
+      const normalizedStatus = String(status || '').trim().toLowerCase();
       switch (normalizedStatus) {
         case 'assigned':
-          return 'bg-blue-100 text-blue-800 border-blue-200';
+        case 'in use':
+          return {
+            bg: 'bg-blue-100/90 text-blue-900 border-blue-300 dark:bg-blue-950/80 dark:text-blue-300 dark:border-blue-700/60',
+            dot: 'bg-blue-500 shadow-[0_0_6px_#3b82f6]'
+          };
         case 'available':
+        case 'stock':
         case 'in stock':
-          return 'bg-green-100 text-green-800 border-green-200';
+        case 'good':
+          return {
+            bg: 'bg-emerald-100/90 text-emerald-900 border-emerald-300 dark:bg-emerald-950/80 dark:text-emerald-300 dark:border-emerald-700/60',
+            dot: 'bg-emerald-500 shadow-[0_0_6px_#10b981]'
+          };
         case 'under repair':
-          return 'bg-yellow-100 text-yellow-800 border-yellow-200';
+        case 'recovery pending':
+        case 'in repair':
+        case 'minor damaged':
+          return {
+            bg: 'bg-amber-100/90 text-amber-900 border-amber-300 dark:bg-amber-950/80 dark:text-amber-300 dark:border-amber-700/60',
+            dot: 'bg-amber-500 shadow-[0_0_6px_#f59e0b]'
+          };
         case 'damaged':
-          return 'bg-red-100 text-red-800 border-red-200';
+        case 'major damaged':
+        case 'write off':
+        case 'need to be write off':
+        case 'need to be auction':
+        case 'need to be auctioned':
+          return {
+            bg: 'bg-rose-100/90 text-rose-900 border-rose-300 dark:bg-rose-950/80 dark:text-rose-300 dark:border-rose-700/60',
+            dot: 'bg-rose-500 shadow-[0_0_6px_#f43f5e]'
+          };
         case 'auctioned':
-          return 'bg-purple-100 text-purple-800 border-purple-200';
+          return {
+            bg: 'bg-purple-100/90 text-purple-900 border-purple-300 dark:bg-purple-950/80 dark:text-purple-300 dark:border-purple-700/60',
+            dot: 'bg-purple-500 shadow-[0_0_6px_#a855f7]'
+          };
+        case 'buyback':
         case 'returned':
-          return 'bg-teal-100 text-teal-800 border-teal-200';
+          return {
+            bg: 'bg-teal-100/90 text-teal-900 border-teal-300 dark:bg-teal-950/80 dark:text-teal-300 dark:border-teal-700/60',
+            dot: 'bg-teal-500 shadow-[0_0_6px_#14b8a6]'
+          };
         default:
-          return 'bg-gray-100 text-gray-800 border-gray-200';
+          return {
+            bg: 'bg-slate-100 text-slate-800 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
+            dot: 'bg-slate-400'
+          };
       }
     };
 
+    const style = getStatusStyle(status);
+
     return (
-      <span className={`px-2 py-1 text-xs font-medium rounded-full border ${getStatusColor(status)}`}>
-        {status || '-'}
+      <span 
+        onClick={onClick}
+        className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs font-bold rounded-full border shadow-sm cursor-pointer transition-all hover:scale-105 ${style.bg}`}
+      >
+        <span className={`w-1.5 h-1.5 rounded-full ${style.dot}`} />
+        <span>{String(status || '').trim().toLowerCase().replace(/\b\w/g, letter => letter.toUpperCase()) || '-'}</span>
       </span>
     );
   };
 
   return (
     <>
-      <div className="overflow-x-auto bg-white rounded-lg shadow-sm border border-gray-200">
+      <div className="overflow-x-auto bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800">
         <table className="w-full border-collapse">
           <thead>
-            <tr className="bg-gray-50 border-b border-gray-200">
+            <tr className="bg-slate-50 dark:bg-slate-850 border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300">
               <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                 Oracle Asset Number
               </th>
@@ -70,7 +109,7 @@ const ReportTable = ({ assets, advanced, onRowClick }) => {
                 Device Type
               </th>
               <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Brand
+                Asset Tag
               </th>
               <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                 Model
@@ -114,15 +153,15 @@ const ReportTable = ({ assets, advanced, onRowClick }) => {
               )}
             </tr>
           </thead>
-          <tbody className="bg-white divide-y divide-gray-200">
+          <tbody className="bg-white dark:bg-slate-900 divide-y divide-slate-100 dark:divide-slate-800 text-slate-800 dark:text-slate-200">
             {assets.length === 0 ? (
               <tr>
                 <td 
                   colSpan={advanced ? 15 : 7} 
-                  className="px-4 py-8 text-center text-gray-500"
+                  className="px-4 py-8 text-center text-slate-500 dark:text-slate-400"
                 >
                   <div className="flex flex-col items-center">
-                    <Eye className="w-12 h-12 text-gray-300 mb-3" />
+                    <Eye className="w-12 h-12 text-slate-300 dark:text-slate-600 mb-3" />
                     <p className="text-lg font-medium">No assets found</p>
                     <p className="text-sm">Try adjusting your filters or search criteria</p>
                   </div>
@@ -131,36 +170,36 @@ const ReportTable = ({ assets, advanced, onRowClick }) => {
             ) : (
               assets.map(asset => (
                 <tr 
-                  key={asset.oracle_number} 
+                  key={asset.id || asset.oracle_number || asset.asset_tag} 
                   onClick={() => onRowClick && onRowClick(asset)} 
-                  className={`hover:bg-gray-50 transition-colors duration-150 ${
+                  className={`hover:bg-slate-50/80 dark:hover:bg-slate-800/60 transition-colors duration-150 ${
                     onRowClick ? 'cursor-pointer' : ''
                   }`}
                 >
-                  <td className="px-4 py-3 text-sm font-medium text-gray-900">
+                  <td className="px-4 py-3 text-sm font-semibold text-slate-900 dark:text-slate-100">
                     {asset.oracle_number || '-'}
                   </td>
-                  <td className="px-4 py-3 text-sm text-gray-700">
+                  <td className="px-4 py-3 text-sm text-slate-700 dark:text-slate-300 font-medium">
                     {asset.device_type || '-'}
                   </td>
-                  <td className="px-4 py-3 text-sm text-gray-700">
-                    {asset.brand_name || '-'}
+                  <td className="px-4 py-3 text-sm text-slate-700 dark:text-slate-300 font-mono">
+                    {asset.asset_tag || '-'}
                   </td>
-                  <td className="px-4 py-3 text-sm text-gray-700">
+                  <td className="px-4 py-3 text-sm text-slate-700 dark:text-slate-300 font-medium">
                     {asset.model_name || '-'}
                   </td>
-                  <td className="px-4 py-3 text-sm text-gray-700 font-mono">
+                  <td className="px-4 py-3 text-sm text-slate-700 dark:text-slate-300 font-mono">
                     {asset.serial_number || '-'}
                   </td>
-                  <td className="px-4 py-3 text-sm text-gray-700">
+                  <td className="px-4 py-3 text-sm text-slate-700 dark:text-slate-300">
                     {asset.assigned_to ? (
-                      <span className="font-medium text-gray-900">{asset.assigned_to}</span>
+                      <span className="font-semibold text-emerald-700 dark:text-emerald-400">{asset.assigned_to}</span>
                     ) : (
-                      <span className="text-gray-400 italic">Not Assigned</span>
+                      <span className="text-slate-400 dark:text-slate-500 italic">Not Assigned</span>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-sm">
-                    <StatusBadge status={asset.status} />
+                  <td className="px-4 py-3 text-sm" onClick={() => onRowClick && onRowClick(asset)}>
+                    <StatusBadge status={asset.status} onClick={() => onRowClick && onRowClick(asset)} />
                   </td>
                   {advanced && (
                     <>

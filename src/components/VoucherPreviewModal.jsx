@@ -99,38 +99,38 @@ const VoucherPreviewModal = ({ voucherPath, voucherFilename, onClose }) => {
 
   if (!voucherFilename) {
     return (
-      <div className="fixed inset-0 bg-black bg-opacity-50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-        <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md">
+      <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+        <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl shadow-2xl w-full max-w-md">
           {/* Header */}
-          <div className="flex items-center justify-between p-6 border-b border-gray-200">
+          <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-slate-800">
             <div className="flex items-center space-x-3">
               <div className="w-10 h-10 bg-gradient-to-br from-orange-500 to-orange-700 rounded-xl flex items-center justify-center">
                 <FaExclamationTriangle className="text-white text-lg" />
               </div>
-              <h3 className="text-xl font-bold text-gray-900">Voucher Preview</h3>
+              <h3 className="text-xl font-bold text-gray-900 dark:text-slate-100">Voucher Preview</h3>
             </div>
             <button
               onClick={onClose}
-              className="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center transition-colors duration-200"
+              className="w-8 h-8 rounded-full bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 flex items-center justify-center transition-colors duration-200"
             >
-              <FaTimes className="text-gray-500" />
+              <FaTimes className="text-gray-500 dark:text-slate-400" />
             </button>
           </div>
 
           {/* Content */}
           <div className="p-6 text-center">
-            <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
-              <FaFileAlt className="text-gray-400 text-2xl" />
+            <div className="w-16 h-16 bg-gray-100 dark:bg-slate-800 rounded-full flex items-center justify-center mx-auto mb-4">
+              <FaFileAlt className="text-gray-400 dark:text-slate-500 text-2xl" />
             </div>
-            <h4 className="text-lg font-medium text-gray-900 mb-2">No Voucher Available</h4>
-            <p className="text-gray-600">This item doesn't have an associated voucher document.</p>
+            <h4 className="text-lg font-medium text-gray-900 dark:text-slate-100 mb-2">No Voucher Available</h4>
+            <p className="text-gray-600 dark:text-slate-400">This item doesn't have an associated voucher document.</p>
           </div>
 
           {/* Footer */}
-          <div className="p-6 border-t border-gray-200">
+          <div className="p-6 border-t border-gray-200 dark:border-slate-800">
             <button
               onClick={onClose}
-              className="w-full px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition-colors duration-200 font-medium"
+              className="w-full px-4 py-2 bg-gray-600 dark:bg-slate-700 text-white rounded-lg hover:bg-gray-700 dark:hover:bg-slate-600 transition-colors duration-200 font-medium"
             >
               Close
             </button>
@@ -141,53 +141,53 @@ const VoucherPreviewModal = ({ voucherPath, voucherFilename, onClose }) => {
   }
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className={`bg-white rounded-2xl shadow-2xl ${fullscreen ? 'w-full h-full' : 'w-full max-w-7xl max-h-[95vh]'} flex flex-col`}>
+    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+      <div className={`bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl shadow-2xl ${fullscreen ? 'w-full h-full' : 'w-full max-w-7xl max-h-[95vh]'} flex flex-col`}>
         {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-gray-200 bg-gradient-to-r from-gray-50 to-gray-100">
+        <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-slate-800 bg-gradient-to-r from-gray-50 to-gray-100 dark:from-slate-800 dark:to-slate-900">
           <div className="flex items-center space-x-3">
             <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-blue-700 rounded-xl flex items-center justify-center">
               {getFileIcon()}
             </div>
             <div>
-              <h3 className="text-xl font-bold text-gray-900">Voucher Preview</h3>
-              <p className="text-sm text-gray-600">{voucherFilename}</p>
+              <h3 className="text-xl font-bold text-gray-900 dark:text-slate-100">Voucher Preview</h3>
+              <p className="text-sm text-gray-600 dark:text-slate-400">{voucherFilename}</p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-white hover:bg-gray-50 flex items-center justify-center transition-colors duration-200 shadow-md"
+            className="w-8 h-8 rounded-full bg-white dark:bg-slate-800 hover:bg-gray-50 dark:hover:bg-slate-700 flex items-center justify-center transition-colors duration-200 shadow-md border border-gray-200 dark:border-slate-700"
           >
-            <FaTimes className="text-gray-500" />
+            <FaTimes className="text-gray-500 dark:text-slate-400" />
           </button>
         </div>
 
         {/* Controls */}
-        <div className="flex items-center justify-between p-4 border-b border-gray-200 bg-gray-50">
+        <div className="flex items-center justify-between p-4 border-b border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-800/80">
           <div className="flex items-center space-x-2">
-            <span className="text-sm text-gray-600 mr-3">{getFileTypeLabel()}</span>
-            <div className="flex items-center bg-white rounded-lg border border-gray-300">
+            <span className="text-sm text-gray-600 dark:text-slate-400 mr-3">{getFileTypeLabel()}</span>
+            <div className="flex items-center bg-white dark:bg-slate-800 rounded-lg border border-gray-300 dark:border-slate-700">
               <button
                 onClick={handleZoomOut}
                 disabled={zoom <= 0.25}
-                className="p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-l-lg disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
+                className="p-2 text-gray-600 dark:text-slate-400 hover:text-gray-900 dark:hover:text-slate-100 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-l-lg disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
               >
                 <FaSearchMinus />
               </button>
-              <span className="px-3 py-2 text-sm font-medium text-gray-900 border-x border-gray-300 min-w-[60px] text-center">
+              <span className="px-3 py-2 text-sm font-medium text-gray-900 dark:text-slate-100 border-x border-gray-300 dark:border-slate-700 min-w-[60px] text-center">
                 {Math.round(zoom * 100)}%
               </span>
               <button
                 onClick={handleZoomIn}
                 disabled={zoom >= 3}
-                className="p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-r-lg disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
+                className="p-2 text-gray-600 dark:text-slate-400 hover:text-gray-900 dark:hover:text-slate-100 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-r-lg disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
               >
                 <FaSearchPlus />
               </button>
             </div>
             <button
               onClick={handleZoomReset}
-              className="p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors duration-200"
+              className="p-2 text-gray-600 dark:text-slate-400 hover:text-gray-900 dark:hover:text-slate-100 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg transition-colors duration-200 border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800"
               title="Reset Zoom"
             >
               <FaUndo />
@@ -197,7 +197,7 @@ const VoucherPreviewModal = ({ voucherPath, voucherFilename, onClose }) => {
           <div className="flex items-center space-x-2">
             <button
               onClick={() => setFullscreen(!fullscreen)}
-              className="px-3 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors duration-200"
+              className="px-3 py-2 text-sm font-medium text-gray-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-700 rounded-lg hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors duration-200"
             >
               {fullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
             </button>
@@ -212,7 +212,7 @@ const VoucherPreviewModal = ({ voucherPath, voucherFilename, onClose }) => {
         </div>
 
         {/* Preview Container */}
-        <div className="flex-1 overflow-hidden bg-gray-100">
+        <div className="flex-1 overflow-hidden bg-gray-100 dark:bg-slate-950">
           {loading && (
             <div className="flex items-center justify-center h-full">
               <div className="flex flex-col items-center space-y-4">

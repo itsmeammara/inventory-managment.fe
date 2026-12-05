@@ -24,9 +24,7 @@ const Header = ({ toggleSidebar, sidebarOpen }) => {
   const location = useLocation();
   const navigate = useNavigate();
   const [dropdownOpen, setDropdownOpen] = useState(false);
-  const [notificationOpen, setNotificationOpen] = useState(false);
   const dropdownRef = useRef(null);
-  const notificationRef = useRef(null);
 
   // Get user data from localStorage
   const userData = localStorage.getItem('user');
@@ -41,9 +39,6 @@ const Header = ({ toggleSidebar, sidebarOpen }) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
         setDropdownOpen(false);
       }
-      if (notificationRef.current && !notificationRef.current.contains(event.target)) {
-        setNotificationOpen(false);
-      }
     };
 
     document.addEventListener('mousedown', handleClickOutside);
@@ -54,12 +49,6 @@ const Header = ({ toggleSidebar, sidebarOpen }) => {
 
   const toggleDropdown = () => {
     setDropdownOpen(!dropdownOpen);
-    setNotificationOpen(false);
-  };
-
-  const toggleNotifications = () => {
-    setNotificationOpen(!notificationOpen);
-    setDropdownOpen(false);
   };
 
   const handleMenuClick = (option) => {
@@ -73,34 +62,25 @@ const Header = ({ toggleSidebar, sidebarOpen }) => {
   };
 
   return (
-    <header className="app-header bg-white shadow-lg border-b border-gray-200 h-16 flex items-center justify-between px-6 relative z-30">
+    <header className="app-header bg-white/90 dark:bg-[#081513]/95 backdrop-blur-md shadow-md shadow-emerald-950/5 dark:shadow-black/40 border-b border-emerald-100 dark:border-emerald-900/30 h-16 flex items-center justify-between px-6 relative z-30 transition-colors duration-200">
       {/* Left Section */}
       <div className="flex items-center space-x-4">
         <ThemeToggle />
-        {/* Sidebar Toggle */}
+        {/* Mobile Sidebar Drawer Toggle (only visible on small screens < 768px) */}
         <button
           onClick={toggleSidebar}
-          className="p-2 rounded-lg hover:bg-gray-100 transition-colors duration-200 lg:hidden"
+          className="p-2 rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200 transition-colors duration-200 md:hidden"
           aria-label="Toggle sidebar"
         >
-          <FaBars className="text-gray-600 text-lg" />
-        </button>
-
-        {/* Desktop Sidebar Toggle */}
-        <button
-          onClick={toggleSidebar}
-          className="hidden lg:flex p-2 rounded-lg hover:bg-gray-100 transition-colors duration-200"
-          aria-label="Toggle sidebar"
-        >
-          <FaBars className="text-gray-600 text-lg" />
+          <FaBars className="text-lg" />
         </button>
 
         {/* Page Title */}
         <div className="flex items-center space-x-3">
-          <h1 className="text-xl font-bold text-gray-900">{pageTitle}</h1>
-          <div className="hidden md:flex items-center text-sm text-gray-500">
-            <span>•</span>
-            <span className="ml-2">NEPRA IT Asset Management</span>
+          <h1 className="text-xl font-extrabold text-slate-900 dark:text-white tracking-tight">{pageTitle}</h1>
+          <div className="hidden md:flex items-center text-sm font-medium text-emerald-700/80 dark:text-emerald-400">
+            <span className="text-emerald-500 font-bold">•</span>
+            <span className="ml-2 font-semibold">NEPRA IT Asset Management</span>
           </div>
         </div>
       </div>
@@ -186,44 +166,44 @@ const Header = ({ toggleSidebar, sidebarOpen }) => {
         <div className="relative" ref={dropdownRef}>
           <button
             onClick={toggleDropdown}
-            className="flex items-center space-x-3 p-2 rounded-lg hover:bg-gray-100 transition-colors duration-200"
+            className="flex items-center space-x-3 p-1.5 rounded-xl hover:bg-emerald-50/70 dark:hover:bg-emerald-900/30 border border-transparent hover:border-emerald-300/40 transition-all duration-200"
           >
-            <div className="w-8 h-8 rounded-full flex items-center justify-center bg-gray-300">
+            <div className="w-9 h-9 rounded-xl flex items-center justify-center bg-gradient-to-br from-emerald-500 to-teal-600 text-white font-bold shadow-md shadow-emerald-500/30 overflow-hidden ring-2 ring-emerald-400/30">
               {user?.profile_picture ? (
                 <img
                   src={`${API_URL}${user.profile_picture}`}
                   alt="Profile"
-                  className="w-full h-full rounded-full object-cover"
+                  className="w-full h-full object-cover"
                 />
               ) : (
-                <span className="text-gray-700 text-sm font-semibold">
+                <span className="text-white text-sm font-bold">
                   {(user?.username || user?.full_name || 'U').charAt(0).toUpperCase()}
                 </span>
               )}
             </div>
 
             <div className="hidden md:block text-left">
-              <p className="text-sm font-medium text-gray-900">{user?.full_name || user?.username || 'User'}</p>
+              <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">{user?.full_name || user?.username || 'User'}</p>
             </div>
 
-            <FaChevronDown className={`text-gray-400 text-xs transition-transform duration-200 ${dropdownOpen ? 'rotate-180' : ''}`} />
+            <FaChevronDown className={`text-emerald-600 dark:text-emerald-400 text-xs transition-transform duration-200 ${dropdownOpen ? 'rotate-180' : ''}`} />
           </button>
 
           {dropdownOpen && (
-            <div className="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg border border-gray-200 py-1 z-50">
+            <div className="absolute right-0 mt-2 w-48 bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-emerald-100 dark:border-emerald-900/40 py-1.5 z-50 text-slate-900 dark:text-slate-100">
               <button
                 onClick={() => handleMenuClick('Profile')}
-                className="flex items-center space-x-3 w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors duration-200"
+                className="flex items-center space-x-3 w-full px-4 py-2.5 text-sm font-medium text-gray-700 dark:text-slate-200 hover:bg-emerald-50 dark:hover:bg-emerald-900/40 hover:text-emerald-800 dark:hover:text-emerald-300 transition-colors duration-200"
               >
-                <FaUser className="text-gray-400" />
+                <FaUser className="text-emerald-500 dark:text-emerald-400" />
                 <span>Profile</span>
               </button>
 
               <button
                 onClick={() => handleMenuClick('Logout')}
-                className="flex items-center space-x-3 w-full px-4 py-2 text-sm text-red-600 hover:bg-red-50 transition-colors duration-200"
+                className="flex items-center space-x-3 w-full px-4 py-2.5 text-sm font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors duration-200"
               >
-                <FaSignOutAlt className="text-red-500" />
+                <FaSignOutAlt className="text-rose-500 dark:text-rose-400" />
                 <span>Logout</span>
               </button>
             </div>
@@ -231,9 +211,9 @@ const Header = ({ toggleSidebar, sidebarOpen }) => {
         </div>
 
         {/* Online Status Indicator */}
-        <div className="hidden lg:flex items-center space-x-2 px-3 py-1 bg-green-100 rounded-full">
-          <FaCircle className="text-green-500 text-xs animate-pulse" />
-          <span className="text-xs text-green-700 font-medium">Online</span>
+        <div className="hidden lg:flex items-center space-x-2 px-3 py-1.5 bg-emerald-100/80 border border-emerald-300/80 text-emerald-800 dark:bg-emerald-950/60 dark:border-emerald-700/60 dark:text-emerald-300 rounded-full shadow-sm">
+          <FaCircle className="text-emerald-500 text-xs shadow-[0_0_6px_#10b981] animate-pulse" />
+          <span className="text-xs font-bold">Online</span>
         </div>
       </div>
     </header>

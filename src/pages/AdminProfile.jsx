@@ -123,29 +123,31 @@ const AdminProfile = () => {
   };
 
   return (
-    <div className="max-w-4xl mx-auto p-6 space-y-8">
+    <div className="max-w-4xl mx-auto p-4 md:p-6 space-y-8">
       {/* Header */}
       <div className="text-center">
-        <h1 className="text-3xl font-bold text-gray-900 mb-2">Admin Profile</h1>
-        <p className="text-gray-600">Manage your account settings and preferences</p>
+        <span className="text-xs font-extrabold tracking-widest text-emerald-600 dark:text-emerald-400 uppercase">ACCOUNT PREFERENCES</span>
+        <h1 className="text-3xl font-black text-slate-900 dark:text-white mt-1 mb-2">Admin Profile</h1>
+        <p className="text-slate-500 dark:text-slate-400 font-medium">Manage your security credentials and profile settings</p>
       </div>
 
       {/* Message */}
       {message.text && (
-        <div className={`p-4 rounded-lg ${message.type === 'success' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
+        <div className={`p-4 rounded-xl border shadow-sm ${message.type === 'success' ? 'bg-emerald-50 border-emerald-200 text-emerald-800 dark:bg-emerald-950/60 dark:border-emerald-700/60 dark:text-emerald-300' : 'bg-rose-50 border-rose-200 text-rose-800 dark:bg-rose-950/60 dark:border-rose-700/60 dark:text-rose-300'}`}>
           {message.text}
         </div>
       )}
 
       <form onSubmit={handleSubmit} className="space-y-8">
         {/* Profile Picture Section */}
-        <div className="bg-white rounded-xl shadow-lg p-6">
-          <h2 className="text-xl font-semibold text-gray-900 mb-4">Profile Picture</h2>
+        <div className="bg-white dark:bg-slate-900/90 rounded-2xl shadow-xl p-6 border border-slate-100 dark:border-slate-800 relative overflow-hidden">
+          <div className="h-1.5 w-full bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-500 absolute top-0 left-0"></div>
+          <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-4">Profile Picture</h2>
           <div className="flex items-center space-x-6">
             <div className="relative">
-              <div className="w-24 h-24 rounded-full bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center text-white text-2xl font-bold shadow-lg">
+              <div className="w-24 h-24 rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white text-2xl font-black shadow-lg shadow-emerald-500/40 ring-4 ring-emerald-400/30 overflow-hidden">
                 {profilePicturePreview ? (
-                  <img src={profilePicturePreview} alt="Profile" className="w-full h-full rounded-full object-cover" />
+                  <img src={profilePicturePreview} alt="Profile" className="w-full h-full object-cover" />
                 ) : (
                   getInitials(formData.full_name || 'Admin User')
                 )}
@@ -154,7 +156,7 @@ const AdminProfile = () => {
                 <button
                   type="button"
                   onClick={removeProfilePicture}
-                  className="absolute -top-2 -right-2 w-6 h-6 bg-red-500 text-white rounded-full flex items-center justify-center hover:bg-red-600 transition-colors"
+                  className="absolute -top-1 -right-1 w-6 h-6 bg-rose-500 text-white rounded-full flex items-center justify-center hover:bg-rose-600 shadow-md transition-colors"
                 >
                   <FaTimes className="text-xs" />
                 </button>
@@ -171,73 +173,74 @@ const AdminProfile = () => {
               />
               <label
                 htmlFor="profile-picture"
-                className="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 cursor-pointer transition-colors"
+                className="inline-flex items-center px-5 py-2.5 bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-600 text-white rounded-xl hover:brightness-105 active:scale-95 shadow-md shadow-emerald-500/30 cursor-pointer font-bold transition-all"
               >
                 <FaCamera className="mr-2" />
                 {profilePicturePreview ? 'Change Picture' : 'Upload Picture'}
               </label>
-              <p className="text-sm text-gray-500 mt-2">JPG, PNG or GIF. Max size 5MB.</p>
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-2">JPG, PNG or GIF. Max size 5MB.</p>
             </div>
           </div>
         </div>
 
         {/* Profile Information */}
-        <div className="bg-white rounded-xl shadow-lg p-6">
-          <h2 className="text-xl font-semibold text-gray-900 mb-4">Profile Information</h2>
+        <div className="bg-white dark:bg-slate-900/90 rounded-2xl shadow-xl p-6 border border-slate-100 dark:border-slate-800 relative overflow-hidden">
+          <div className="h-1.5 w-full bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-500 absolute top-0 left-0"></div>
+          <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-4">Profile Information</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Full Name</label>
+              <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Full Name</label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <FaUser className="text-gray-400" />
+                  <FaUser className="text-emerald-500" />
                 </div>
                 <input
                   type="text"
                   name="full_name"
                   value={formData.full_name}
                   onChange={handleInputChange}
-                  className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  className="w-full pl-10 pr-4 py-3 border border-slate-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-medium transition-all"
                   required
                 />
               </div>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Username</label>
+              <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Username</label>
               <input
                 type="text"
                 name="username"
                 value={formData.username}
                 onChange={handleInputChange}
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                className="w-full px-4 py-3 border border-slate-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-medium transition-all"
                 required
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Email Address</label>
+              <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Email Address</label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <FaEnvelope className="text-gray-400" />
+                  <FaEnvelope className="text-emerald-500" />
                 </div>
                 <input
                   type="email"
                   name="email"
                   value={formData.email}
                   onChange={handleInputChange}
-                  className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  className="w-full pl-10 pr-4 py-3 border border-slate-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-medium transition-all"
                   required
                 />
               </div>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Last Login</label>
+              <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Last Login</label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <FaClock className="text-gray-400" />
+                  <FaClock className="text-emerald-500" />
                 </div>
                 <input
                   type="text"
                   value={formatLastLogin(profile.last_login)}
-                  className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg bg-gray-50 text-gray-500"
+                  className="w-full pl-10 pr-4 py-3 border border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 font-mono text-sm"
                   readOnly
                 />
               </div>
@@ -246,46 +249,47 @@ const AdminProfile = () => {
         </div>
 
         {/* Password Change */}
-        <div className="bg-white rounded-xl shadow-lg p-6">
-          <h2 className="text-xl font-semibold text-gray-900 mb-4">Change Password</h2>
+        <div className="bg-white dark:bg-slate-900/90 rounded-2xl shadow-xl p-6 border border-slate-100 dark:border-slate-800 relative overflow-hidden">
+          <div className="h-1.5 w-full bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-500 absolute top-0 left-0"></div>
+          <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-4">Change Password</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Current Password</label>
+              <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Current Password</label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <FaLock className="text-gray-400" />
+                  <FaLock className="text-emerald-500" />
                 </div>
                 <input
                   type="password"
                   name="current_password"
                   value={formData.current_password}
                   onChange={handleInputChange}
-                  className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  className="w-full pl-10 pr-4 py-3 border border-slate-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 transition-all"
                 />
               </div>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">New Password</label>
+              <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">New Password</label>
               <input
                 type="password"
                 name="new_password"
                 value={formData.new_password}
                 onChange={handleInputChange}
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                className="w-full px-4 py-3 border border-slate-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 transition-all"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Confirm New Password</label>
+              <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Confirm New Password</label>
               <input
                 type="password"
                 name="confirm_password"
                 value={formData.confirm_password}
                 onChange={handleInputChange}
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                className="w-full px-4 py-3 border border-slate-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 transition-all"
               />
             </div>
           </div>
-          <p className="text-sm text-gray-500 mt-2">Leave password fields empty if you don't want to change your password.</p>
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-3">Leave password fields empty if you don't want to change your password.</p>
         </div>
 
         {/* Save Button */}
@@ -293,7 +297,7 @@ const AdminProfile = () => {
           <button
             type="submit"
             disabled={isLoading}
-            className="px-6 py-3 bg-gradient-to-r from-green-600 to-emerald-600 text-white rounded-lg hover:from-green-700 hover:to-emerald-700 focus:ring-4 focus:ring-green-300 transition-all duration-200 transform hover:scale-[1.02] disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none flex items-center space-x-2"
+            className="px-8 py-3.5 bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-600 text-white font-bold rounded-xl shadow-lg shadow-emerald-500/30 hover:shadow-emerald-500/50 hover:brightness-105 active:scale-95 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none flex items-center space-x-2"
           >
             {isLoading ? (
               <>

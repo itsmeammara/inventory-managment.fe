@@ -11,6 +11,7 @@ const LoginPage = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
+  const [showForgotNotice, setShowForgotNotice] = useState(false);
   const navigate = useNavigate();
 
   const handleLogin = async (e) => {
@@ -84,7 +85,7 @@ const LoginPage = () => {
                   required
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  className="auth-input w-full pl-10 pr-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white text-gray-900 placeholder-gray-500 transition-all duration-200"
+                  className="auth-input w-full pl-10 pr-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 bg-white text-gray-900 placeholder-gray-500 transition-all duration-200"
                 />
               </div>
             </div>
@@ -102,7 +103,7 @@ const LoginPage = () => {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="auth-input w-full pl-10 pr-12 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white text-gray-900 placeholder-gray-500 transition-all duration-200"
+                  className="auth-input w-full pl-10 pr-12 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 bg-white text-gray-900 placeholder-gray-500 transition-all duration-200"
                 />
                 <button
                   type="button"
@@ -125,24 +126,44 @@ const LoginPage = () => {
                   type="checkbox"
                   checked={rememberMe}
                   onChange={(e) => setRememberMe(e.target.checked)}
-                  className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500 focus:ring-2"
+                  className="w-4 h-4 text-emerald-600 bg-gray-100 border-gray-300 rounded focus:ring-emerald-500 focus:ring-2"
                 />
                 <span className="text-sm text-gray-600">Remember me</span>
               </label>
-              <a 
-                href="#" 
-                className="text-sm text-blue-600 hover:text-blue-500 font-medium transition-colors duration-200"
+              <button
+                type="button"
+                onClick={() => setShowForgotNotice(prev => !prev)}
+                className="text-sm text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-300 font-semibold transition-colors duration-200 focus:outline-none"
               >
                 Forgot password?
-              </a>
+              </button>
             </div>
+
+            {showForgotNotice && (
+              <div
+                role="status"
+                className="flex items-start justify-between gap-3 rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/90 dark:bg-emerald-950/60 px-4 py-3 text-xs font-medium text-emerald-900 dark:text-emerald-200 shadow-sm"
+              >
+                <span>
+                  Password resets are managed centrally. Please contact the NEPRA IT System Administrator to reset your password.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowForgotNotice(false)}
+                  aria-label="Dismiss password reset notice"
+                  className="text-emerald-700 dark:text-emerald-300 hover:text-emerald-900 dark:hover:text-white font-bold leading-none text-base"
+                >
+                  &times;
+                </button>
+              </div>
+            )}
 
             {/* Login Button */}
             
             <button
               type="submit"
               disabled={isLoading}
-              className="auth-submit w-full bg-gradient-to-r from-green-600 to-emerald-600 text-white py-3 rounded-xl font-semibold hover:from-green-700 hover:to-emerald-700 focus:ring-4 focus:ring-green-300 transition-all duration-200 transform hover:scale-[1.02] disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
+              className="auth-submit w-full bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-600 text-white py-3.5 rounded-xl font-bold shadow-lg shadow-emerald-500/30 hover:shadow-emerald-500/50 hover:brightness-105 active:scale-95 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
             >
               {isLoading ? (
                 <div className="flex items-center justify-center space-x-2">
@@ -161,7 +182,7 @@ const LoginPage = () => {
               Don't have an account?{" "}
               <a
                 href="/register"
-                className="text-blue-600 hover:text-blue-500 font-medium transition-colors duration-200"
+                className="text-emerald-600 hover:text-emerald-700 font-bold transition-colors duration-200"
               >
                 Create Account
               </a>
@@ -169,8 +190,8 @@ const LoginPage = () => {
           </div>
 
           {/* Security Badge */}
-          <div className="auth-security mt-6 flex items-center justify-center space-x-2 text-xs text-gray-500">
-            <FaShieldAlt className="text-green-500" />
+          <div className="auth-security mt-6 flex items-center justify-center space-x-2 text-xs font-medium text-gray-500">
+            <FaShieldAlt className="text-emerald-500" />
             <span>Secured by SSL encryption</span>
           </div>
         </div>

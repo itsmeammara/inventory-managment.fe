@@ -14,3 +14,68 @@ code {
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer base {
+  /* Native select & option styling */
+  select {
+    background-color: #ffffff;
+    color: #0f172a;
+  }
+  option {
+    background-color: #ffffff;
+    color: #0f172a;
+  }
+
+  .dark select,
+  :root[data-theme="dark"] select {
+    background-color: #1e293b !important;
+    color: #f1f5f9 !important;
+    border-color: #334155 !important;
+  }
+
+  .dark option,
+  :root[data-theme="dark"] option {
+    background-color: #1e293b !important;
+    color: #f1f5f9 !important;
+  }
+
+  .dark datalist,
+  :root[data-theme="dark"] datalist {
+    background-color: #1e293b !important;
+    color: #f1f5f9 !important;
+  }
+
+  /* Canvas backgrounds */
+  body {
+    background-color: #f8fafc;
+    color: #0f172a;
+  }
+
+  .dark body,
+  :root[data-theme="dark"] body {
+    background-color: #060D13;
+    color: #f1f5f9;
+  }
+}
+
+@layer utilities {
+  /* Vibrant Multi-stop Primary Button */
+  .btn-vibrant-primary {
+    @apply bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-600 text-white font-bold shadow-lg shadow-emerald-500/30 hover:shadow-emerald-500/50 hover:brightness-105 active:scale-95 transition-all duration-200;
+  }
+
+  /* Card Accent Top Stripe */
+  .accent-stripe-vibrant {
+    @apply h-1.5 w-full bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-500 rounded-t-2xl;
+  }
+
+  /* Smooth Micro-lift for Interactive Cards */
+  .hover-lift {
+    @apply transition-all duration-300 hover:-translate-y-1 hover:shadow-xl;
+  }
+
+  /* Focus Glow */
+  .focus-vibrant {
+    @apply focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500;
+  }
+}

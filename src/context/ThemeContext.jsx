@@ -7,6 +7,11 @@ export const ThemeProvider = ({ children }) => {
     const storedTheme = window.localStorage.getItem('inventory-theme');
     const initialTheme = storedTheme === 'light' ? 'light' : 'dark';
     document.documentElement.dataset.theme = initialTheme;
+    if (initialTheme === 'dark') {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
     return initialTheme;
   });
 
@@ -14,6 +19,11 @@ export const ThemeProvider = ({ children }) => {
     setTheme(currentTheme => {
       const nextTheme = currentTheme === 'dark' ? 'light' : 'dark';
       document.documentElement.dataset.theme = nextTheme;
+      if (nextTheme === 'dark') {
+        document.documentElement.classList.add('dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+      }
       window.localStorage.setItem('inventory-theme', nextTheme);
       return nextTheme;
     });

@@ -173,8 +173,8 @@ const DepartmentDropdown = ({ value, onChange, placeholder = "Select Department"
               key={index}
               className={`px-4 py-3 cursor-pointer transition-colors duration-150 flex items-center justify-between ${
                 index === selectedIndex 
-                  ? 'bg-blue-50 text-blue-900' 
-                  : 'hover:bg-gray-50 text-gray-900'
+                  ? 'bg-blue-50 dark:bg-slate-700 text-blue-900 dark:text-blue-200' 
+                  : 'hover:bg-gray-100 dark:hover:bg-slate-700 text-gray-900 dark:text-slate-100'
               }`}
               onClick={() => handleDepartmentSelect(dept)}
               onMouseEnter={() => setSelectedIndex(index)}
@@ -193,7 +193,7 @@ const DepartmentDropdown = ({ value, onChange, placeholder = "Select Department"
     let currentIndex = 0;
     return Object.entries(groupedDepartments).map(([category, depts]) => (
       <div key={category}>
-        <div className="px-4 py-2 text-xs font-semibold text-gray-500 uppercase tracking-wide bg-gray-50 border-b border-gray-200">
+        <div className="px-4 py-2 text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wide bg-gray-50 dark:bg-slate-900/70 border-b border-gray-200 dark:border-slate-700">
           {category}
         </div>
         {depts.map((dept) => {
@@ -203,15 +203,15 @@ const DepartmentDropdown = ({ value, onChange, placeholder = "Select Department"
               key={dept}
               className={`px-4 py-3 cursor-pointer transition-colors duration-150 flex items-center justify-between ${
                 index === selectedIndex 
-                  ? 'bg-blue-50 text-blue-900' 
-                  : 'hover:bg-gray-50 text-gray-900'
+                  ? 'bg-blue-50 dark:bg-slate-700 text-blue-900 dark:text-blue-200' 
+                  : 'hover:bg-gray-100 dark:hover:bg-slate-700 text-gray-900 dark:text-slate-100'
               }`}
               onClick={() => handleDepartmentSelect(dept)}
               onMouseEnter={() => setSelectedIndex(index)}
             >
               <span className="font-medium">{dept}</span>
               {value === dept && (
-                <FaCheck className="text-blue-600 text-sm" />
+                <FaCheck className="text-blue-600 dark:text-blue-400 text-sm" />
               )}
             </div>
           );
@@ -235,7 +235,7 @@ const DepartmentDropdown = ({ value, onChange, placeholder = "Select Department"
           onChange={handleSearchChange}
           onFocus={handleInputFocus}
           onKeyDown={handleKeyDown}
-          className="w-full pl-10 pr-10 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white text-gray-900 placeholder-gray-500 transition-all duration-200"
+          className="w-full pl-10 pr-10 py-3 border border-gray-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 placeholder-gray-500 dark:placeholder-slate-400 transition-all duration-200"
           autoComplete="off"
         />
         <button
@@ -249,14 +249,14 @@ const DepartmentDropdown = ({ value, onChange, placeholder = "Select Department"
 
       {/* Dropdown List */}
       {showDropdown && (
-        <div className="absolute z-50 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-80 overflow-auto">
+        <div className="absolute z-50 w-full mt-1 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-700 rounded-lg shadow-lg max-h-80 overflow-auto text-slate-900 dark:text-slate-100">
           {/* Search Header */}
           {searchTerm && (
-            <div className="px-3 py-2 bg-gray-50 border-b border-gray-200 text-sm text-gray-600">
+            <div className="px-3 py-2 bg-gray-50 dark:bg-slate-900/60 border-b border-gray-200 dark:border-slate-700 text-sm text-gray-600 dark:text-slate-300">
               <div className="flex items-center space-x-2">
                 <FaSearch className="text-gray-400" />
                 <span>Search results for "{searchTerm}"</span>
-                <span className="text-xs text-gray-400">({filteredDepartments.length} found)</span>
+                <span className="text-xs text-gray-400 dark:text-slate-400">({filteredDepartments.length} found)</span>
               </div>
             </div>
           )}
@@ -267,21 +267,21 @@ const DepartmentDropdown = ({ value, onChange, placeholder = "Select Department"
               {renderGroupedDepartments()}
               
               {/* Separator */}
-              <div className="border-t border-gray-200"></div>
+              <div className="border-t border-gray-200 dark:border-slate-700"></div>
             </>
           ) : (
-            <div className="px-4 py-6 text-gray-500 text-center">
+            <div className="px-4 py-6 text-gray-500 dark:text-slate-400 text-center">
               <div className="flex flex-col items-center space-y-2">
-                <FaSearch className="text-gray-300 text-lg" />
+                <FaSearch className="text-gray-300 dark:text-slate-600 text-lg" />
                 <span className="text-sm font-medium">No departments found</span>
-                <span className="text-xs text-gray-400">Try a different search term</span>
+                <span className="text-xs text-gray-400 dark:text-slate-400">Try a different search term</span>
               </div>
             </div>
           )}
           
           {/* Add Other Option */}
           <div 
-            className="px-4 py-3 cursor-pointer hover:bg-gray-50 text-blue-600 font-medium border-t border-gray-200 flex items-center space-x-2"
+            className="px-4 py-3 cursor-pointer hover:bg-gray-100 dark:hover:bg-slate-700 text-blue-600 dark:text-blue-400 font-medium border-t border-gray-200 dark:border-slate-700 flex items-center space-x-2 transition-colors"
             onClick={handleOtherSelect}
           >
             <FaPlus className="text-sm" />
@@ -292,9 +292,9 @@ const DepartmentDropdown = ({ value, onChange, placeholder = "Select Department"
       
       {/* Custom Department Input */}
       {showOtherInput && (
-        <div className="absolute z-50 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg p-4">
+        <div className="absolute z-50 w-full mt-1 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-700 rounded-lg shadow-lg p-4 text-slate-900 dark:text-slate-100">
           <div className="space-y-3">
-            <div className="flex items-center space-x-2 text-sm text-gray-600 mb-2">
+            <div className="flex items-center space-x-2 text-sm text-gray-600 dark:text-slate-300 mb-2">
               <FaPlus className="text-blue-500" />
               <span className="font-medium">Add New Department</span>
             </div>
@@ -310,7 +310,7 @@ const DepartmentDropdown = ({ value, onChange, placeholder = "Select Department"
                     handleNewDepartmentSubmit();
                   }
                 }}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
+                className="w-full px-3 py-2 border border-gray-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm bg-white dark:bg-slate-900 text-gray-900 dark:text-slate-100"
                 autoFocus
               />
             </div>
