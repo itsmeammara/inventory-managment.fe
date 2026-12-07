@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import axios from "axios";
+import axiosClient from "../api/axiosClient";
 import { API_URL } from "../config";
 import { FaWrench, FaCheckCircle, FaDownload, FaTimes, FaSearch } from "react-icons/fa";
 
@@ -63,7 +63,7 @@ function Repair() {
   const [globalSearch, setGlobalSearch] = useState("");
 
   const fetchRepairStats = () => {
-    axios.get(`${API_URL}/api/repairs/stats`)
+    axiosClient.get(`${API_URL}/api/repairs/stats`)
       .then(res => {
         setRepairStats(res.data);
       })
@@ -74,7 +74,7 @@ function Repair() {
 
   useEffect(() => {
     fetchRepairStats();
-    axios.get(`${API_URL}/api/assets`)
+    axiosClient.get(`${API_URL}/api/assets`)
       .then(res => setAllAssets(res.data || []))
       .catch(err => console.error("Failed to fetch assets for repair suggestions", err));
     
@@ -94,7 +94,7 @@ function Repair() {
         status: selectedStatus,
         ...searchFilters
       };
-  axios.get(`${API_URL}/api/repairs`, { params: query })
+  axiosClient.get(`${API_URL}/api/repairs`, { params: query })
         .then(res => {
           setRepairs(res.data);
           setLoadingRepairs(false);
@@ -149,7 +149,7 @@ function Repair() {
       setLoadingAsset(true);
       try {
         console.log(`Fetching asset details for Oracle number: ${oracleNumber}`);
-  const response = await axios.get(`${API_URL}/api/assets/oracle/${encodeURIComponent(oracleNumber)}`);
+  const response = await axiosClient.get(`${API_URL}/api/assets/oracle/${encodeURIComponent(oracleNumber)}`);
         const assetData = response.data;
 
         console.log('Asset data received:', assetData);
@@ -278,7 +278,7 @@ function Repair() {
     setSubmitStatus("submitting");
     
     try {
-      await axios.post(`${API_URL}/api/repairs/request`, {
+      await axiosClient.post(`${API_URL}/api/repairs/request`, {
         oracle_number: repairForm.oracle_number,
         repair_description: repairForm.problem_description,
         employee_name: repairForm.employee_name,
@@ -328,7 +328,7 @@ function Repair() {
   const fetchUnderRepairOracleNumbers = async () => {
     setLoadingOracleNumbers(true);
     try {
-    const response = await axios.get(`${API_URL}/api/repairs/under-repair/oracle-numbers`);
+    const response = await axiosClient.get(`${API_URL}/api/repairs/under-repair/oracle-numbers`);
       setUnderRepairOracleNumbers(response.data.oracle_numbers || []);
     } catch (error) {
       console.error("Failed to fetch under repair oracle numbers:", error);
@@ -341,7 +341,7 @@ function Repair() {
   // Fetch under repair oracle numbers for request form validation
   const fetchRequestUnderRepairOracleNumbers = async () => {
     try {
-    const response = await axios.get(`${API_URL}/api/repairs/under-repair/oracle-numbers`);
+    const response = await axiosClient.get(`${API_URL}/api/repairs/under-repair/oracle-numbers`);
       setRequestUnderRepairOracleNumbers(response.data.oracle_numbers || []);
     } catch (error) {
       console.error("Failed to fetch under repair oracle numbers for request:", error);
@@ -352,7 +352,7 @@ function Repair() {
   // Fetch auctioned oracle numbers for request form validation
   const fetchAuctionedOracleNumbers = async () => {
     try {
-    const response = await axios.get(`${API_URL}/api/auctions/auctioned/oracle-numbers`);
+    const response = await axiosClient.get(`${API_URL}/api/auctions/auctioned/oracle-numbers`);
       setAuctionedOracleNumbers(response.data.oracle_numbers || []);
     } catch (error) {
       console.error("Failed to fetch auctioned oracle numbers for request:", error);
@@ -450,7 +450,7 @@ function Repair() {
   // Fetch asset details based on oracle number
   const fetchAssetDetails = async (oracleNumber) => {
     try {
-    const response = await axios.get(`${API_URL}/api/assets/oracle/${encodeURIComponent(oracleNumber)}`);
+    const response = await axiosClient.get(`${API_URL}/api/assets/oracle/${encodeURIComponent(oracleNumber)}`);
       const assetData = response.data;
       setCompletionFormErrors(prev => ({
         ...prev,
@@ -525,7 +525,7 @@ function Repair() {
         formData.append("voucher_file", completionForm.voucher_file);
       }
       
-      await axios.post(`${API_URL}/api/repairs/complete`, formData, {
+      await axiosClient.post(`${API_URL}/api/repairs/complete`, formData, {
         headers: {
           "Content-Type": "multipart/form-data"
         }
@@ -591,7 +591,7 @@ function Repair() {
       
       // If downloading all repairs, fetch them from the backend
       if (!useFilters) {
-        const response = await axios.get(`${API_URL}/api/repairs`, {
+        const response = await axiosClient.get(`${API_URL}/api/repairs`, {
           params: { status: selectedStatus }
         });
         dataToDownload = response.data;

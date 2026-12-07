@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
-import axios from "axios";
+import axiosClient from "../api/axiosClient";
 import { ArrowLeft, ShoppingCart, AlertTriangle, Download, Search, X, ChevronLeft, ChevronRight } from 'lucide-react';
 
 import { formatDate, formatDateTime } from "../utils/dateFormatter";
@@ -62,7 +62,7 @@ function ReturnPage() {
   const [showAssetSuggestions, setShowAssetSuggestions] = useState(false);
 
   const fetchAssignedOracleNumbers = () => {
-    axios.get(`${API_URL}/api/assets`)
+    axiosClient.get(`${API_URL}/api/assets`)
       .then(res => {
         setAllAssets(res.data);
       })
@@ -72,7 +72,7 @@ function ReturnPage() {
   };
 
   const fetchReturns = () => {
-    axios.get(`${API_URL}/api/returns`)
+    axiosClient.get(`${API_URL}/api/returns`)
       .then(res => {
         const normalized = res.data.map(asset => ({ ...asset, return_type: String(asset.return_type).trim().toLowerCase() }));
         setReturnedAssets(normalized.filter(a => a.return_type === 'returned_to_inventory'));
@@ -222,7 +222,7 @@ function ReturnPage() {
     if (oracleNumber) {
       try {
         // Check if asset is under repair
-        const repairResponse = await axios.get(`${API_URL}/api/repairs/under-repair/oracle-numbers`);
+        const repairResponse = await axiosClient.get(`${API_URL}/api/repairs/under-repair/oracle-numbers`);
         const underRepairOracleNumbers = repairResponse.data.oracle_numbers || [];
 
         if (underRepairOracleNumbers.includes(oracleNumber)) {
@@ -244,7 +244,7 @@ function ReturnPage() {
           return;
         }
 
-        const response = await axios.get(`${API_URL}/api/assets/${encodeURIComponent(oracleNumber)}/assignment-details`);
+        const response = await axiosClient.get(`${API_URL}/api/assets/${encodeURIComponent(oracleNumber)}/assignment-details`);
         const assignmentData = response.data;
         if (underRepairOracleNumbers.includes(assignmentData.oracle_number)) {
           setErrors(prev => ({ ...prev, oracle_number: 'This asset is currently under repair and cannot be processed here.' }));
@@ -392,7 +392,7 @@ function ReturnPage() {
         }
       });
 
-      await axios.post(`${API_URL}/api/returns`, formDataToSend, {
+      await axiosClient.post(`${API_URL}/api/returns`, formDataToSend, {
         headers: {
           'Content-Type': 'multipart/form-data'
         }

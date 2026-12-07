@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import axiosClient from '../../api/axiosClient';
 import { calculateTimeCovered } from '../../utils/dateFormatter';
 import { API_URL } from '../../config';
 
@@ -26,7 +26,7 @@ const ViewAllAssignmentsModal = ({ isOpen, onClose }) => {
   const fetchAllAssignments = async () => {
     setLoading(true);
     try {
-      const res = await axios.get(`${API_URL}/api/assignments/all`);
+      const res = await axiosClient.get(`${API_URL}/api/assignments/all`);
       const formattedAssignments = res.data
         .filter(assignment => {
           // Only show assets currently assigned or under repair but still assigned

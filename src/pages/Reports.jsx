@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import axios from 'axios';
+import axiosClient from '../api/axiosClient';
 import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -28,7 +28,7 @@ const Reports = () => {
     try {
       const params = {};
       if (statusFilter !== 'All Status') params.status = statusFilter.toLowerCase();
-      const res = await axios.get(`${API_URL}/api/assets`, { params });
+      const res = await axiosClient.get(`${API_URL}/api/assets`, { params });
       setAssets(res.data);
     } catch (err) {
       setError('Failed to fetch assets.');

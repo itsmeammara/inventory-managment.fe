@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { API_URL } from '../config';
+import axiosClient from '../api/axiosClient';
 import { useLocation } from 'react-router-dom';
 import { FaSearch, FaDownload, FaTimes, FaCalendarAlt, FaGavel, FaCheckCircle, FaExclamationTriangle } from 'react-icons/fa';
 
@@ -34,13 +34,8 @@ const Auction = () => {
   const fetchAuctions = async () => {
     setLoadingAuctions(true);
     try {
-  const response = await fetch(`${API_URL}/api/auctions`);
-      if (response.ok) {
-        const data = await response.json();
-        setAuctions(data);
-      } else {
-        console.error('Failed to fetch auctions');
-      }
+      const response = await axiosClient.get('/api/auctions');
+      setAuctions(response.data);
     } catch (error) {
       console.error('Error fetching auctions:', error);
     } finally {
@@ -50,11 +45,8 @@ const Auction = () => {
 
   const fetchAllAssets = async () => {
     try {
-      const response = await fetch(`${API_URL}/api/assets`);
-      if (response.ok) {
-        const data = await response.json();
-        setAllAssets(data);
-      }
+      const response = await axiosClient.get('/api/assets');
+      setAllAssets(response.data);
     } catch (error) {
       console.error('Error fetching assets for suggestions:', error);
     }
@@ -71,12 +63,9 @@ const Auction = () => {
     // Fetch under repair oracle numbers
     const fetchUnderRepairOracleNumbers = async () => {
       try {
-  const response = await fetch(`${API_URL}/api/repairs`);
-        if (response.ok) {
-          const data = await response.json();
-          const oracleNumbers = data.map(repair => repair.oracle_number);
-          setUnderRepairOracleNumbers(oracleNumbers);
-        }
+        const response = await axiosClient.get('/api/repairs');
+        const oracleNumbers = response.data.map(repair => repair.oracle_number);
+        setUnderRepairOracleNumbers(oracleNumbers);
       } catch (error) {
         console.error('Error fetching under repair oracle numbers:', error);
       }
@@ -86,11 +75,8 @@ const Auction = () => {
     // Fetch auctioned oracle numbers
     const fetchAuctionedOracleNumbers = async () => {
       try {
-  const response = await fetch(`${API_URL}/api/auctions/auctioned/oracle-numbers`);
-        if (response.ok) {
-          const data = await response.json();
-          setAuctionedOracleNumbers(data.oracle_numbers || []);
-        }
+        const response = await axiosClient.get('/api/auctions/auctioned/oracle-numbers');
+        setAuctionedOracleNumbers(response.data.oracle_numbers || []);
       } catch (error) {
         console.error('Error fetching auctioned oracle numbers:', error);
       }
@@ -141,35 +127,24 @@ const Auction = () => {
 
       setLoadingAsset(true);
       try {
-  const response = await fetch(`${API_URL}/api/assets/oracle/${encodeURIComponent(oracleNumber)}`);
-        if (response.ok) {
-          const data = await response.json();
-          const underRepair = underRepairOracleNumbers.includes(data.oracle_number);
-          setIsUnderRepair(underRepair);
-          setRepairMessage(underRepair
-            ? 'This asset is currently under repair and cannot be sent for auction.'
-            : auctionedOracleNumbers.includes(data.oracle_number)
-              ? 'This asset has already been auctioned and cannot be sent for auction.' : '');
-          setFormData(prev => ({
-            ...prev,
-            assetType: data.asset_type || '',
-            brandName: data.brand_name || '',
-            modelName: data.model_name || '',
-            serialNumber: data.serial_number || ''
-          }));
-        } else {
-          const error = await response.json();
-          setRepairMessage(error.error || 'Asset not found with this identifier.');
-          setFormData(prev => ({
-            ...prev,
-            assetType: '',
-            brandName: '',
-            modelName: '',
-            serialNumber: ''
-          }));
-        }
+        const response = await axiosClient.get(`/api/assets/oracle/${encodeURIComponent(oracleNumber)}`);
+        const data = response.data;
+        const underRepair = underRepairOracleNumbers.includes(data.oracle_number);
+        setIsUnderRepair(underRepair);
+        setRepairMessage(underRepair
+          ? 'This asset is currently under repair and cannot be sent for auction.'
+          : auctionedOracleNumbers.includes(data.oracle_number)
+            ? 'This asset has already been auctioned and cannot be sent for auction.' : '');
+        setFormData(prev => ({
+          ...prev,
+          assetType: data.asset_type || '',
+          brandName: data.brand_name || '',
+          modelName: data.model_name || '',
+          serialNumber: data.serial_number || ''
+        }));
       } catch (error) {
         console.error('Error fetching asset details:', error);
+        setRepairMessage(error.response?.data?.error || 'Asset not found with this identifier.');
         setFormData(prev => ({
           ...prev,
           assetType: '',
@@ -293,39 +268,27 @@ const Auction = () => {
     setMessageType('');
 
     try {
-  const response = await fetch(`${API_URL}/api/auctions`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          oracle_number: formData.oracleNumber,
-          price: parseFloat(formData.price),
-          auction_date: formData.auctionDate
-        })
+      await axiosClient.post('/api/auctions', {
+        oracle_number: formData.oracleNumber,
+        price: parseFloat(formData.price),
+        auction_date: formData.auctionDate
       });
 
-      if (response.ok) {
-        setMessage('Auction details saved successfully!');
-        setMessageType('success');
-        setFormData({
-          oracleNumber: '',
-          assetType: '',
-          brandName: '',
-          modelName: '',
-          serialNumber: '',
-          price: '',
-          auctionDate: ''
-        });
-        fetchAuctions(); // Refresh the auctions table
-      } else {
-        const error = await response.json();
-        setMessage(error.error || 'Failed to save auction details.');
-        setMessageType('error');
-      }
+      setMessage('Auction details saved successfully!');
+      setMessageType('success');
+      setFormData({
+        oracleNumber: '',
+        assetType: '',
+        brandName: '',
+        modelName: '',
+        serialNumber: '',
+        price: '',
+        auctionDate: ''
+      });
+      fetchAuctions(); // Refresh the auctions table
     } catch (error) {
       console.error('Error submitting form:', error);
-      setMessage('An error occurred while saving auction details.');
+      setMessage(error.response?.data?.error || 'An error occurred while saving auction details.');
       setMessageType('error');
     } finally {
       setLoading(false);

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import axios from 'axios';
+import axiosClient from '../api/axiosClient';
 import ViewAllAssignmentsModal from '../components/Assignments/ViewAllAssignmentsModal';
 import DepartmentDropdown from '../components/Assignments/DepartmentDropdown';
 import DesignationDropdown from '../components/Assignments/DesignationDropdown';
@@ -92,7 +92,7 @@ const Assignments = () => {
   const fetchAssignments = async () => {
     setLoading(true);
     try {
-      const res = await axios.get(`${API_URL}/api/assignments`);
+      const res = await axiosClient.get(`${API_URL}/api/assignments`);
       setAssignedCount(res.data.filter(assignment => {
         const status = String(assignment.status || '').trim().toLowerCase();
         const assetStatus = String(assignment.asset_status || '').trim().toLowerCase();
@@ -148,7 +148,7 @@ const Assignments = () => {
   const fetchAssets = async () => {
     setLoading(true);
     try {
-      const res = await axios.get(`${API_URL}/api/assets`, { params: { unassigned: 'true' } });
+      const res = await axiosClient.get(`${API_URL}/api/assets`, { params: { unassigned: 'true' } });
       setAssets(res.data);
     } catch (err) {
       setAssets([]);
@@ -160,7 +160,7 @@ const Assignments = () => {
 
   const fetchItemTypes = async () => {
     try {
-      const res = await axios.get(`${API_URL}/api/assets/device-types`);
+      const res = await axiosClient.get(`${API_URL}/api/assets/device-types`);
       setAssetTypes(res.data);
     } catch (err) {
       setAssetTypes(DEFAULT_ITEM_TYPES);
@@ -170,7 +170,7 @@ const Assignments = () => {
 
   const fetchEmployeeSuggestions = async () => {
     try {
-      const res = await axios.get(`${API_URL}/api/assignments/employees`);
+      const res = await axiosClient.get(`${API_URL}/api/assignments/employees`);
       setEmployeeSuggestions(Array.isArray(res.data?.employees) ? res.data.employees : []);
     } catch (err) {
       console.error('Failed to fetch employee suggestions:', err);
@@ -248,11 +248,11 @@ const Assignments = () => {
       }
 
       if (editingId) {
-        await axios.put(`${API_URL}/api/assignments/${editingId}`, formData, {
+        await axiosClient.put(`${API_URL}/api/assignments/${editingId}`, formData, {
           headers: { 'Content-Type': 'multipart/form-data' }
         });
       } else {
-        await axios.post(`${API_URL}/api/assignments`, formData, {
+        await axiosClient.post(`${API_URL}/api/assignments`, formData, {
           headers: { 'Content-Type': 'multipart/form-data' }
         });
       }

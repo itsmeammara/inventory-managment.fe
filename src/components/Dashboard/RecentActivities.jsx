@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import ActivityModal from '../ActivityModal';
-import axios from 'axios';
+import axiosClient from '../../api/axiosClient';
 
 // const activityIcons = {
 //   Assigned: '🔁',
@@ -46,7 +46,7 @@ const RecentActivities = () => {
   const fetchActivities = async () => {
     try {
       setLoading(true);
-      const response = await axios.get('/api/activity-logs');
+      const response = await axiosClient.get('/api/activity-logs');
       setActivities(response.data);
       setLoading(false);
     } catch (err) {

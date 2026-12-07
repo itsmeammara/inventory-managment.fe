@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import axios from 'axios';
+import axiosClient from '../../api/axiosClient';
 import * as XLSX from 'xlsx';
 import { FaTimes, FaUpload, FaSearch, FaSpinner } from 'react-icons/fa';
 import { API_URL } from '../../config';
@@ -41,7 +41,7 @@ const WorkbookInventoryModal = ({ onClose }) => {
   useEffect(() => {
     const loadRows = async () => {
       try {
-        const response = await axios.get(`${API_URL}/api/workbook-inventory`);
+        const response = await axiosClient.get(`${API_URL}/api/workbook-inventory`);
         setRows(response.data.rows || []);
       } catch (loadError) {
         setError('Could not load the saved workbook inventory.');
@@ -95,7 +95,7 @@ const WorkbookInventoryModal = ({ onClose }) => {
       const summary = `Import ${normalizedRows.length.toLocaleString()} rows from "${file.name}" into the separate Workbook Inventory? This replaces only the previously imported workbook rows; your existing Assets inventory remains untouched.${duplicates ? ` The file contains ${duplicates} repeated Voucher# entries; they will be preserved.` : ''}`;
       if (!window.confirm(summary)) return;
       setImporting(true);
-      const response = await axios.put(`${API_URL}/api/workbook-inventory`, { headers: nextHeaders, rows: normalizedRows });
+      const response = await axiosClient.put(`${API_URL}/api/workbook-inventory`, { headers: nextHeaders, rows: normalizedRows });
       setRows(normalizedRows.map((data, index) => ({ id: `import-${index}`, row_number: index + 1, data })));
       setNotice(`Imported ${response.data.count.toLocaleString()} rows${response.data.duplicate_voucher_rows ? `; preserved ${response.data.duplicate_voucher_rows} repeated Voucher# rows` : ''}.`);
     } catch (importError) {

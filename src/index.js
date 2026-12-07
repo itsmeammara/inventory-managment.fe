@@ -5,6 +5,7 @@ import './design.css';
 import App from './App';
 import { suppressResizeObserverError } from './utils/suppressResizeObserverError';
 import { ThemeProvider } from './context/ThemeContext';
+import { AuthProvider } from './context/AuthContext';
 
 // Suppress ResizeObserver loop error
 suppressResizeObserverError();
@@ -13,7 +14,9 @@ const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(
   <React.StrictMode>
     <ThemeProvider>
-      <App />
+      <AuthProvider>
+        <App />
+      </AuthProvider>
     </ThemeProvider>
   </React.StrictMode>
 );

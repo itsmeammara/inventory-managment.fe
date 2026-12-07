@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import axiosClient from '../../api/axiosClient';
 import { formatDate } from '../../utils/dateFormatter';
 import VoucherPreviewModal from '../VoucherPreviewModal';
 import jsPDF from 'jspdf';
@@ -34,7 +34,7 @@ const AssetDetailsModal = ({ asset, onClose }) => {
 
     try {
       // 1. Primary: Use the unified details endpoint which resolves by ID, Oracle, Tag, or Serial
-      const detailsRes = await axios.get(`${API_URL}/api/assets/${encodeURIComponent(assetId)}/details`);
+      const detailsRes = await axiosClient.get(`${API_URL}/api/assets/${encodeURIComponent(assetId)}/details`);
       const data = detailsRes.data;
       setAssetDetails(data.asset || data);
       setRepairs(data.repairs || []);
@@ -45,11 +45,11 @@ const AssetDetailsModal = ({ asset, onClose }) => {
       console.warn('Unified details call failed, attempting fallback endpoints:', primaryErr);
       try {
         const [assetRes, repairsRes, returnsRes, auctionsRes, assignmentHistoryRes] = await Promise.all([
-          axios.get(`${API_URL}/api/assets/${encodeURIComponent(assetId)}`),
-          axios.get(`${API_URL}/api/repairs/${encodeURIComponent(assetId)}`),
-          axios.get(`${API_URL}/api/returns/${encodeURIComponent(assetId)}`),
-          axios.get(`${API_URL}/api/auctions/${encodeURIComponent(assetId)}`),
-          axios.get(`${API_URL}/api/assets/${encodeURIComponent(assetId)}/assignment-history`)
+          axiosClient.get(`${API_URL}/api/assets/${encodeURIComponent(assetId)}`),
+          axiosClient.get(`${API_URL}/api/repairs/${encodeURIComponent(assetId)}`),
+          axiosClient.get(`${API_URL}/api/returns/${encodeURIComponent(assetId)}`),
+          axiosClient.get(`${API_URL}/api/auctions/${encodeURIComponent(assetId)}`),
+          axiosClient.get(`${API_URL}/api/assets/${encodeURIComponent(assetId)}/assignment-history`)
         ]);
 
         setAssetDetails(assetRes.data);

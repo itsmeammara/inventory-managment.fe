@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import axios from 'axios';
+import axiosClient from '../api/axiosClient';
 import { API_URL } from '../config';
 import { useNavigate } from 'react-router-dom';
 import ThemeToggle from '../components/ThemeToggle';
@@ -38,7 +38,7 @@ function RegistrationPage() {
     }
 
     try {
-  const response = await axios.post(`${API_URL}/api/auth/register`, {
+  const response = await axiosClient.post(`${API_URL}/api/auth/register`, {
         username,
         password,
         email,

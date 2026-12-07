@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import axios from 'axios';
+import axiosClient from '../api/axiosClient';
 import { API_URL } from '../config';
 import { FaUser, FaEnvelope, FaLock, FaClock, FaCamera, FaSave, FaTimes } from 'react-icons/fa';
 
@@ -42,7 +42,7 @@ const AdminProfile = () => {
     const userId = user.id;
 
     try {
-  const response = await axios.get(`${API_URL}/api/auth/profile/${userId}`);
+  const response = await axiosClient.get(`${API_URL}/api/auth/profile/${userId}`);
       setProfile(response.data);
       setFormData({
         username: response.data.username,
@@ -101,7 +101,7 @@ const AdminProfile = () => {
     if (profilePictureFile) data.append('profile_picture', profilePictureFile);
 
     try {
-  const response = await axios.put(`${API_URL}/api/auth/profile/${profile.id}`, data, {
+  const response = await axiosClient.put(`${API_URL}/api/auth/profile/${profile.id}`, data, {
         headers: { 'Content-Type': 'multipart/form-data' }
       });
       setMessage({ type: 'success', text: response.data.message });

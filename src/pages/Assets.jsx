@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
-import axios from 'axios';
+import axiosClient from '../api/axiosClient';
 import AssetTable, { ASSET_TABLE_COLUMNS, getAssetDeleteBlockReason } from '../components/Assets/AssetTable';
 import AssetFormModal from '../components/Assets/AssetFormModal';
 import WorkbookInventoryModal from '../components/Assets/WorkbookInventoryModal';
@@ -89,7 +89,7 @@ const Assets = () => {
     setLoading(true);
     setError('');
     try {
-      const response = await axios.get(`${API_URL}/api/assets`);
+      const response = await axiosClient.get(`${API_URL}/api/assets`);
       setAssets(response.data);
       setTotalAssets(response.data.length);
     } catch (fetchError) {
@@ -126,9 +126,9 @@ const Assets = () => {
     setError('');
     try {
       if (editingAsset) {
-        await axios.put(`${API_URL}/api/assets/${editingAsset.id}`, data);
+        await axiosClient.put(`${API_URL}/api/assets/${editingAsset.id}`, data);
       } else {
-        await axios.post(`${API_URL}/api/assets`, data);
+        await axiosClient.post(`${API_URL}/api/assets`, data);
       }
       await fetchAssets();
       handleModalClose();
@@ -156,7 +156,7 @@ const Assets = () => {
     setLoading(true);
     setError('');
     try {
-      await axios.delete(`${API_URL}/api/assets/${asset.id}`);
+      await axiosClient.delete(`${API_URL}/api/assets/${asset.id}`);
       await fetchAssets();
     } catch (deleteError) {
       setError(deleteError.response?.data?.error || 'Failed to delete asset.');

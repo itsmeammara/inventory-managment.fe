@@ -1,8 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import React, { useState } from "react";
-import axios from "axios";
-import { API_URL } from '../config';
 import ThemeToggle from '../components/ThemeToggle';
+import { useAuth } from '../context/AuthContext';
 import { FaUser, FaLock, FaEye, FaEyeSlash, FaShieldAlt } from 'react-icons/fa';
 
 const LoginPage = () => {
@@ -13,29 +12,22 @@ const LoginPage = () => {
   const [rememberMe, setRememberMe] = useState(false);
   const [showForgotNotice, setShowForgotNotice] = useState(false);
   const navigate = useNavigate();
+  const { login } = useAuth();
 
   const handleLogin = async (e) => {
     e.preventDefault();
     setIsLoading(true);
 
     try {
-    const response = await axios.post(`${API_URL}/api/auth/login`, {
-          username,
-          password
-        });
-
-      console.log('Login response:', response);
-
-      if (response.data.user) {
-        // Store user info in localStorage
-        localStorage.setItem('user', JSON.stringify(response.data.user));
-        navigate("/dashboard");
+      const data = await login(username, password);
+      if (data?.user && data?.access_token) {
+        navigate("/dashboard", { replace: true });
       } else {
         alert("Invalid credentials");
       }
     } catch (error) {
       console.error('Login error:', error);
-      alert("Server error or wrong username/password");
+      alert(error.response?.data?.message || "Server error or wrong username/password");
     } finally {
       setIsLoading(false);
     }

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import axios from 'axios';
+import axiosClient from '../../api/axiosClient';
 import { formatDate, formatWarrantyExpiry } from '../../utils/dateFormatter';
 import { API_URL } from '../../config';
 import { FaTimes, FaSearch, FaDownload, FaChevronLeft, FaChevronRight, FaAngleDoubleLeft, FaAngleDoubleRight } from 'react-icons/fa';
@@ -45,7 +45,7 @@ const AllAssetsModal = ({ onClose, assets: initialAssets, stockOnly = false }) =
       if (stockOnly) {
         params.unassigned = 'true';
       }
-      const res = await axios.get(`${API_URL}/api/assets`, { params });
+      const res = await axiosClient.get(`${API_URL}/api/assets`, { params });
       setAssets(res.data);
     } catch (err) {
       setError('Failed to fetch assets.');

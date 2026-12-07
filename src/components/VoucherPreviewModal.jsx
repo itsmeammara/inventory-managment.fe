@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { API_URL } from '../config';
+import axiosClient from '../api/axiosClient';
 import { 
   FaTimes, 
   FaSearchPlus, 
@@ -51,10 +52,8 @@ const VoucherPreviewModal = ({ voucherPath, voucherFilename, onClose }) => {
   const handleDownload = async () => {
     try {
       const downloadUrl = `${API_URL}/api/vouchers/${voucherPath}`;
-      const response = await fetch(downloadUrl);
-      if (!response.ok) throw new Error('File download failed');
-
-      const blob = await response.blob();
+      const response = await axiosClient.get(downloadUrl, { responseType: 'blob' });
+      const blob = response.data;
       const blobUrl = window.URL.createObjectURL(blob);
 
       const link = document.createElement('a');

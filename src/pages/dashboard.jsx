@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import axios from "axios";
+import axiosClient from "../api/axiosClient";
 import jsPDF from "jspdf";
 import "jspdf-autotable";
 import { Pie } from 'react-chartjs-2';
@@ -26,7 +26,7 @@ function Dashboard() {
   const [expandedVendors, setExpandedVendors] = useState({});
 
   const fetchDashboardStats = () => {
-    axios.get(`${API_URL}/api/dashboard/summary`)
+    axiosClient.get(`${API_URL}/api/dashboard/summary`)
       .then(res => {
         const statusCounts = res.data.status_counts || {};
         const writeOff = res.data.write_off ?? ((statusCounts['Need to be Write Off'] || 0) + (statusCounts['Write off'] || 0));
@@ -60,7 +60,7 @@ function Dashboard() {
     if (modalOpen && selectedStatus !== null) {
       setLoadingAssets(true);
       if (selectedStatus === 'assigned' || selectedStatus === 'unassigned' || selectedStatus === 'new') {
-        axios.get(`${API_URL}/api/assets`)
+        axiosClient.get(`${API_URL}/api/assets`)
           .then(res => {
             setAssets(res.data);
             setLoadingAssets(false);
@@ -70,7 +70,7 @@ function Dashboard() {
             setLoadingAssets(false);
           });
       } else if (selectedStatus === 'stock') {
-        axios.get(`${API_URL}/api/assets?stock=true`)
+        axiosClient.get(`${API_URL}/api/assets?stock=true`)
           .then(res => {
             setAssets(res.data);
             setLoadingAssets(false);
@@ -80,7 +80,7 @@ function Dashboard() {
             setLoadingAssets(false);
           });
       } else {
-        axios.get(`${API_URL}/api/assets?status=${encodeURIComponent(selectedStatus)}`)
+        axiosClient.get(`${API_URL}/api/assets?status=${encodeURIComponent(selectedStatus)}`)
           .then(res => {
             setAssets(res.data);
             setLoadingAssets(false);

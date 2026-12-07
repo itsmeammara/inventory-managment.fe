@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { API_URL } from '../config';
 import ThemeToggle from './ThemeToggle';
+import { useAuth } from '../context/AuthContext';
 import {
   FaBars,
   FaCircle,
@@ -25,10 +26,7 @@ const Header = ({ toggleSidebar, sidebarOpen }) => {
   const navigate = useNavigate();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef(null);
-
-  // Get user data from localStorage
-  const userData = localStorage.getItem('user');
-  const user = userData ? JSON.parse(userData) : null;
+  const { user, logout } = useAuth();
 
   const currentPath = location.pathname.toLowerCase();
   const pageTitle = pageTitles[currentPath] || 'IT Asset Management';
@@ -51,11 +49,11 @@ const Header = ({ toggleSidebar, sidebarOpen }) => {
     setDropdownOpen(!dropdownOpen);
   };
 
-  const handleMenuClick = (option) => {
+  const handleMenuClick = async (option) => {
     setDropdownOpen(false);
     if (option === 'Logout') {
-      localStorage.removeItem('user');
-      navigate('/');
+      await logout();
+      navigate('/login');
     } else if (option === 'Profile') {
       navigate('/admin-profile');
     }

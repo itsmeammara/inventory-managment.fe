@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import axios from 'axios';
+import axiosClient from '../../api/axiosClient';
 import { FaTimes, FaPlus, FaCheck, FaExclamationTriangle, FaSave } from 'react-icons/fa';
 import { API_URL } from '../../config';
 
@@ -62,7 +62,7 @@ const AssetFormModal = ({ asset, onClose, onSubmit }) => {
     if (form.oracle_number) {
       const checkOracle = async () => {
         try {
-          const response = await axios.get(`${API_URL}/api/assets/check-oracle/${encodeURIComponent(form.oracle_number)}`, {
+          const response = await axiosClient.get(`${API_URL}/api/assets/check-oracle/${encodeURIComponent(form.oracle_number)}`, {
             params: asset?.id ? { exclude_id: asset.id } : {}
           });
           if (!cancelled) setOracleExists(response.data.exists);
@@ -84,7 +84,7 @@ const AssetFormModal = ({ asset, onClose, onSubmit }) => {
     if (form.serial_number) {
       const checkSerial = async () => {
         try {
-          const response = await axios.get(`${API_URL}/api/assets/check-serial/${encodeURIComponent(form.serial_number)}`, {
+          const response = await axiosClient.get(`${API_URL}/api/assets/check-serial/${encodeURIComponent(form.serial_number)}`, {
             params: asset?.id ? { exclude_id: asset.id } : {}
           });
           if (!cancelled) setSerialExists(response.data.exists);
@@ -107,7 +107,7 @@ const AssetFormModal = ({ asset, onClose, onSubmit }) => {
 
   const fetchReferenceTypes = async () => {
     try {
-      const response = await axios.get(`${API_URL}/api/assets/reference-types`);
+      const response = await axiosClient.get(`${API_URL}/api/assets/reference-types`);
       if (Array.isArray(response.data?.reference_types)) {
         setReferenceTypes(response.data.reference_types);
       }
@@ -118,7 +118,7 @@ const AssetFormModal = ({ asset, onClose, onSubmit }) => {
 
   const fetchDeviceTypes = async () => {
     try {
-      const response = await axios.get(`${API_URL}/api/assets/device-types`);
+      const response = await axiosClient.get(`${API_URL}/api/assets/device-types`);
       setDeviceTypes(response.data);
     } catch (error) {
       console.error('Error fetching device types:', error);
@@ -171,7 +171,7 @@ const AssetFormModal = ({ asset, onClose, onSubmit }) => {
     setAddingType(true);
     setNewTypeError('');
     try {
-      const response = await axios.post(`${API_URL}/api/assets/device-types`, {
+      const response = await axiosClient.post(`${API_URL}/api/assets/device-types`, {
         device_type: trimmed
       });
       const createdType = response.data?.device_type || trimmed;
